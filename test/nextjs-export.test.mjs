@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const { createStaticServer } = require("../server.js");
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const OUT = path.join(ROOT, "out");
+const OUT = path.join(ROOT, "web");
 const SRC = path.join(ROOT, "src");
 const AUTH_REF = path.join(ROOT, "studymw-auth-next");
 

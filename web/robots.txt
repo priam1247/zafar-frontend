@@ -1,20 +1,18 @@
 # StudyMW — https://studymw.netlibrary.dpdns.org
 #
-# The five catalogue pages only exist after signing in: a crawler that fetched
-# one would be redirected to the sign-in screen, which is the same page again
-# under a different address. So they are closed, and the pages a visitor can
-# actually read are open.
-#
-# /assets/ must stay open in every case. A search engine will not show a
-# favicon it is not allowed to fetch, and that is the whole point of the icons.
+# The catalogue pages only exist after signing in; public visitors read the
+# auth/landing routes. /_next/ and /assets/ stay open for crawlers and favicons.
 User-agent: *
 Allow: /
+Disallow: /dashboard
 Disallow: /dashboard.html
+Disallow: /books
 Disallow: /books.html
+Disallow: /notes
 Disallow: /notes.html
+Disallow: /marking-keys
 Disallow: /marking-keys.html
+Disallow: /settings
 Disallow: /settings.html
-# An internal tool. It answers nothing without an admin session anyway, but a
-# crawler has no business asking.
 Disallow: /admin
 Disallow: /admin.html

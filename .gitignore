@@ -1,6 +1,5 @@
 node_modules/
 .next/
-out/
 
 # Never commit a Google OAuth client secret. This app's sign-in only ever needs
 # the public client ID: the browser hands Google's signed ID token to the

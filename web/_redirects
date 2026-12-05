@@ -1,13 +1,24 @@
-# Old bookmarks. Favorites was removed in round 6 and its page went with it, so
-# a phone that still has the address is sent to the shelf it meant to open
-# rather than to a 404. One line per spelling: Cloudflare matches the path
-# exactly and does not fall back to the .html file.
-/favorites      /books.html  301
-/favorites/     /books.html  301
-/favorites.html /books.html  301
+# Backward compatibility for legacy .html bookmarks and retired routes.
+/index.html         /               301
+/login.html         /login          301
+/register           /signup         301
+/register/          /signup         301
+/register.html      /signup         301
+/verify.html        /verify         301
+/books.html         /books          301
+/dashboard.html     /dashboard      301
+/papers             /dashboard      301
+/papers/            /dashboard      301
+/notes.html         /notes          301
+/marking-keys.html  /marking-keys   301
+/settings.html      /settings       301
+/help.html          /help           301
+/admin.html         /admin          301
 
-# My Downloads was removed in round 7. The file it sent a student back to is
-# still the right destination: what was saved on this phone is on the shelves.
-/downloads      /books.html  301
-/downloads/     /books.html  301
-/downloads.html /books.html  301
+# Retired sections redirect to Books shelf.
+/favorites          /books          301
+/favorites/         /books          301
+/favorites.html     /books          301
+/downloads          /books          301
+/downloads/         /books          301
+/downloads.html     /books          301

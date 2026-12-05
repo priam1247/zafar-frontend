@@ -1,40 +1,70 @@
-# Cloudflare serves these as-is. Pages are never cached: a phone must see the
-# current app on the next visit, not one from last week.
+# Cloudflare Pages / Workers static asset headers for StudyMW (Next.js static export)
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: object-src 'none'; base-uri 'self'
+
+# HTML routes revalidate on every visit so phones always load the latest release.
 /*.html
   Cache-Control: no-cache
 
-# The app is never framed, never runs anything it did not ship, and never lets
-# a browser guess a file's type. (No script-src: every page carries a small
-# inline script, so a strict policy would need nonces served per request.)
-/*
-  X-Content-Type-Options: nosniff
-  X-Frame-Options: DENY
-  Referrer-Policy: strict-origin-when-cross-origin
-  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'
-
-# Scripts and styles are the app's behaviour: a phone that keeps yesterday's
-# copy keeps yesterday's bugs, however new the HTML above it is. Revalidate on
-# every visit (a 304 costs one round trip, not the file).
-/assets/js/*
-  Cache-Control: no-cache
-/assets/css/*
+/
   Cache-Control: no-cache
 
-# The icons are static and their names are stable. A day of caching keeps the
-# tab strip and the install prompt quick without freezing a changed mark for
-# weeks; the PNGs and the SVG share one age so they never disagree.
+/login
+  Cache-Control: no-cache
+
+/signup
+  Cache-Control: no-cache
+
+/verify
+  Cache-Control: no-cache
+
+/forgot-password
+  Cache-Control: no-cache
+
+/books
+  Cache-Control: no-cache
+
+/dashboard
+  Cache-Control: no-cache
+
+/notes
+  Cache-Control: no-cache
+
+/marking-keys
+  Cache-Control: no-cache
+
+/settings
+  Cache-Control: no-cache
+
+/help
+  Cache-Control: no-cache
+
+# Immutable content-hashed Next.js chunks can be cached for a year.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
 /favicon.ico
+  Cache-Control: public, max-age=86400
+
+/hero.webp
   Cache-Control: public, max-age=86400
 
 /assets/img/*
   Cache-Control: public, max-age=86400
 
-# The admin portal is a tool. It is noindex in its own <meta> and closed in
-# robots.txt; this is the third lock, for anything that asks with a header.
+# Admin portal is never indexed, framed, or cached.
 /admin
   X-Robots-Tag: noindex, nofollow
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'
   Cache-Control: no-store
 
-/admin.html
+/admin/*
   X-Robots-Tag: noindex, nofollow
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'
   Cache-Control: no-store
+

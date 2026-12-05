@@ -1,7 +1,7 @@
 /**
- * Zero-dependency static preview server for StudyMW (`out/`).
- * Emulates Cloudflare Pages static routing + `_redirects`:
- *  - Clean URLs (`/login` -> `out/login.html`, `/` -> `out/index.html`)
+ * Zero-dependency static preview server for StudyMW (`web/`).
+ * Emulates Cloudflare Pages / Workers static routing + `_redirects`:
+ *  - Clean URLs (`/login` -> `web/login.html`, `/` -> `web/index.html`)
  *  - Legacy `.html` and retired routes (`_redirects` 301s, preserving query strings)
  *  - Binds to `0.0.0.0` so Arena / E2B live previews work out of the box.
  */
@@ -10,7 +10,7 @@ const http = require("http");
 const fs = require("fs");
 const path = require("path");
 
-const OUT_DIR = path.join(__dirname, "out");
+const OUT_DIR = path.join(__dirname, "web");
 const HOST = process.env.HOST || "0.0.0.0";
 const PORT = Number(process.env.PORT) || 4173;
 
