@@ -9,9 +9,11 @@ import { useToast } from "./ToastProvider";
 import {
   type AdminRole,
   type AdminWhoami,
+  type DriveHealth,
   ApiError,
   adminRequest,
   clearToken,
+  fetchDriveHealth,
   getToken,
   safeMessage,
 } from "@/lib/api";
@@ -168,7 +170,7 @@ type OpsData = {
   db?: { size_bytes?: number; kind?: string };
   backups?: Array<{ at?: string; bytes?: number }>;
   errors_today?: number;
-  errors?: Array<{ at?: string; route?: string; count?: number }>;
+  errors?: Array<{ at?: string; route?: string; status?: number; count?: number }>;
 };
 
 export function AdminScreen() {
@@ -240,6 +242,7 @@ export function AdminScreen() {
 
   const [auditRows, setAuditRows] = useState<AuditRow[]>([]);
   const [opsData, setOpsData] = useState<OpsData | null>(null);
+  const [driveHealth, setDriveHealth] = useState<DriveHealth | null>(null);
 
   const bootAdmin = useCallback(async () => {
     if (!getToken()) {
@@ -339,8 +342,12 @@ export function AdminScreen() {
           const r = await adminRequest<AuditRow[]>("/admin/audit?limit=50");
           setAuditRows(Array.isArray(r.data) ? r.data : []);
         } else if (tab === "ops") {
-          const r = await adminRequest<OpsData>("/admin/ops");
+          const [r, dh] = await Promise.all([
+            adminRequest<OpsData>("/admin/ops"),
+            fetchDriveHealth(),
+          ]);
           setOpsData(r.data || {});
+          setDriveHealth(dh);
         }
       } catch (err) {
         if (isMissingAdminApi(err)) {
@@ -1260,6 +1267,30 @@ export function AdminScreen() {
                   </p>
                 </div>
 
+                {driveHealth && (
+                  <div className="rounded-2xl border border-line bg-field/80 p-4">
+                    <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
+                      Google Drive Library
+                    </p>
+                    <p className="mt-1 text-lg font-bold text-neutral-900">
+                      {!driveHealth.connected
+                        ? "Disconnected"
+                        : typeof driveHealth.sections_found === "number" &&
+                            typeof driveHealth.sections_expected === "number"
+                          ? `${driveHealth.sections_found} / ${driveHealth.sections_expected} shelves`
+                          : "Connected"}
+                    </p>
+                    <p className="mt-0.5 text-[11px] text-neutral-500">
+                      {!driveHealth.connected
+                        ? "Check GOOGLE_DRIVE_FOLDER_ID & credentials"
+                        : driveHealth.missing_sections &&
+                            driveHealth.missing_sections.length > 0
+                          ? `Missing: ${driveHealth.missing_sections.join(", ")}`
+                          : "All 5 section folders verified"}
+                    </p>
+                  </div>
+                )}
+
                 {opsData?.storage && (
                   <div className="rounded-2xl border border-line bg-field/80 p-4">
                     <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
@@ -1271,6 +1302,46 @@ export function AdminScreen() {
                   </div>
                 )}
               </div>
+
+              {opsData?.errors && opsData.errors.length > 0 && (
+                <div className="rounded-2xl border border-line bg-field/70 p-5">
+                  <h2 className="text-sm font-bold text-neutral-900">
+                    Recent API Errors (Last 7 Days)
+                  </h2>
+                  <div className="mt-3 overflow-x-auto">
+                    <table className="w-full text-left text-xs">
+                      <thead>
+                        <tr className="border-b border-line text-[11px] uppercase tracking-wider text-neutral-500">
+                          <th className="pb-2 pr-4 font-semibold">Route</th>
+                          <th className="pb-2 pr-4 font-semibold">Status</th>
+                          <th className="pb-2 pr-4 font-semibold">Count</th>
+                          <th className="pb-2 font-semibold">Last Seen</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-line/60">
+                        {opsData.errors.map((err, idx) => (
+                          <tr key={`${err.route || "r"}-${err.status || 0}-${idx}`}>
+                            <td className="py-2 pr-4 font-mono text-[11px] text-neutral-800">
+                              {err.route || "—"}
+                            </td>
+                            <td className="py-2 pr-4 font-semibold text-amber-800">
+                              {err.status ?? "—"}
+                            </td>
+                            <td className="py-2 pr-4 text-neutral-700">
+                              {typeof err.count === "number"
+                                ? groupCount(err.count)
+                                : "—"}
+                            </td>
+                            <td className="py-2 text-neutral-500">
+                              {err.at ? formatWhen(err.at) : "—"}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              )}
 
               <div className="rounded-2xl border border-line bg-field/70 p-5">
                 <h2 className="text-sm font-bold text-neutral-900">

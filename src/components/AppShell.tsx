@@ -8,6 +8,7 @@ import {
   type QuotaSection,
   type SiteConfig,
   fetchAdminWhoami,
+  fetchCurrentUserProfile,
   fetchSiteConfig,
   flushConfirms,
   fullName,
@@ -16,6 +17,7 @@ import {
   initials,
   isAdminRole,
   jwtPayload,
+  maybeRefreshSession,
   signOut,
 } from "@/lib/api";
 import { isDemoMode } from "@/lib/demo";
@@ -26,6 +28,7 @@ let sessionBootstrapped = false;
 let cachedSiteConfigMem: SiteConfig | null = null;
 let cachedIsAdminMem = false;
 let confirmsFlushedOnce = false;
+let profileSyncedForToken: string | null = null;
 
 export type NavTabId =
   | "books"
@@ -306,6 +309,24 @@ export function AppShell({
     if (!confirmsFlushedOnce) {
       confirmsFlushedOnce = true;
       void flushConfirms();
+    }
+
+    // Silently renew aging 12h session token (`POST /auth/refresh`) if in final third of life
+    void maybeRefreshSession();
+
+    // Sync real user display name + canonical email from `/auth/me` once per token
+    // (JWTs no longer contain `name` or `email` claims in `zafar-backend`)
+    if (tok && profileSyncedForToken !== tok) {
+      profileSyncedForToken = tok;
+      fetchCurrentUserProfile()
+        .then((profile) => {
+          if (profile) {
+            setUserLabel(fullName());
+            setUserInitials(initials());
+            setUserEmail(profile.email || "");
+          }
+        })
+        .catch(() => {});
     }
 
     // Site-wide announcement / maintenance banner (sessionStorage TTL cached)

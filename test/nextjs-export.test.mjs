@@ -347,4 +347,52 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
     !adminSource.includes("window.confirm"),
     "AdminScreen uses custom confirmation sheet instead of window.confirm",
   );
+  assert.ok(
+    adminSource.includes("fetchDriveHealth") &&
+      adminSource.includes("missing_sections"),
+    "AdminScreen Operations surfaces GET /drive/health 5-section status",
+  );
+
+  // Sorted Drive structure (`troy website`) + new backend auth/session contract checks
+  assert.ok(
+    apiSource.includes("/auth/logout") &&
+      apiSource.includes("/auth/refresh") &&
+      apiSource.includes("/auth/me") &&
+      apiSource.includes("/auth/name") &&
+      apiSource.includes("/drive/health") &&
+      apiSource.includes("/reports") &&
+      apiSource.includes("BCRYPT_MAX_PASSWORD_BYTES"),
+    "api.ts wires logout, refresh, profile sync, display-name update, drive health, file reports, and 72-byte password guard",
+  );
+
+  const authSource = fs.readFileSync(
+    path.join(SRC, "components/AuthScreen.tsx"),
+    "utf8",
+  );
+  assert.ok(
+    authSource.includes("googlemail") &&
+      authSource.includes("BCRYPT_MAX_PASSWORD_BYTES"),
+    "AuthScreen accepts @gmail.com/@googlemail.com and enforces 72-byte password cap",
+  );
+
+  const demoSource = fs.readFileSync(path.join(SRC, "lib/demo.ts"), "utf8");
+  for (const folder of [
+    "MSCE Maneb",
+    "MSCE Mock",
+    "JCE Maneb",
+    "JCE Mock",
+    "PSLC Maneb",
+    "Form 1",
+    "Form 4",
+    "Additional Mathematics",
+    "Social & Life Skills",
+    "MK MSCE Mock",
+    "MK JCE",
+    "JCE Mock Exams",
+  ]) {
+    assert.ok(
+      demoSource.includes(folder),
+      `demo.ts mirrors sorted Drive subfolder '${folder}'`,
+    );
+  }
 });
