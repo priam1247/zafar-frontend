@@ -891,7 +891,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
 
                     <h2
                       title={cleanDisplayTitle(doc.name)}
-                      className="mt-1.5 line-clamp-2 text-sm font-bold leading-snug text-neutral-900"
+                      className="mt-1.5 line-clamp-2 text-sm font-medium leading-snug text-neutral-800"
                     >
                       {cleanDisplayTitle(doc.name)}
                     </h2>
