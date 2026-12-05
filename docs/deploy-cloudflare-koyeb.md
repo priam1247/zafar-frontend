@@ -5,12 +5,22 @@ place to look when "the button isn't there" or "the app can't reach the API".
 
 | What | Where | Serves |
 | --- | --- | --- |
-| The site | Cloudflare Worker `zafar-frontend`, custom domain `studymw.netlibrary.dpdns.org` | everything in `web/` |
-| The API | Koyeb service running `zafar-backend` (`bloody-brigitta-…koyeb.app`) | `/auth/*`, `/drive/*`, `/health` |
+| The site | Cloudflare Pages / Worker `zafar-frontend`, custom domain `studymw.netlibrary.dpdns.org` | everything exported to `out/` (`npm run build`) |
+| The API | Koyeb service running `zafar-backend` (`bloody-brigitta-…koyeb.app`) | `/auth/*`, `/drive/*`, `/requests`, `/site-config`, `/admin/*`, `/health` |
 | Signed downloads | Cloudflare Worker `download-proxy` | the redirect a download lands on after `/drive/download/{id}` |
 
+### Cloudflare Build Settings (Next.js Static Export)
+
+- **Build command:** `npm run build`
+- **Build output / assets directory:** `out`
+- **Node.js version:** `20` (or `>=20.9.0`)
+- **Optional environment overrides** (already defaulted in `src/lib/api.ts`):
+  - `NEXT_PUBLIC_API_BASE_URL=https://bloody-brigitta-ahzafar-de9b1709.koyeb.app`
+  - `NEXT_PUBLIC_GOOGLE_CLIENT_ID=511934392016-ehg3o0pfejjr9qhavvhj1uoo3aoq7knm.apps.googleusercontent.com`
+  - `NEXT_PUBLIC_SUPPORT_WHATSAPP=` (optional WhatsApp support number)
+
 The frontend never calls anything but the API origin in
-`web/assets/js/config.js` → `API_BASE_URL`. There is no relative-path proxy in
+`src/lib/api.ts` → `DEFAULT_API_BASE_URL`. There is no relative-path proxy in
 between, so the API must allow the site's origin in CORS
 (`ALLOWED_ORIGINS=https://studymw.netlibrary.dpdns.org`, exact, including
 scheme) — see `zafar-backend/docs/FRONTEND_DEPLOYMENT.md`.

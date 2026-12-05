@@ -1,9 +1,13 @@
 node_modules/
+.next/
+out/
 
 # Never commit a Google OAuth client secret. This app's sign-in only ever needs
-# the public client ID (config.js): the browser hands Google's signed ID token
-# to the backend, which verifies it against Google's keys.
+# the public client ID: the browser hands Google's signed ID token to the
+# backend, which verifies it against Google's keys.
 client_secret*.json
 **/client_secret*.json
 .env
 .env.*
+next-env.d.ts
+tsconfig.tsbuildinfo

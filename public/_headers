@@ -1,0 +1,70 @@
+# Cloudflare Pages / Workers static asset headers for StudyMW (Next.js static export)
+
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Content-Security-Policy: object-src 'none'; base-uri 'self'
+
+# HTML routes revalidate on every visit so phones always load the latest release.
+/*.html
+  Cache-Control: no-cache
+
+/
+  Cache-Control: no-cache
+
+/login
+  Cache-Control: no-cache
+
+/signup
+  Cache-Control: no-cache
+
+/verify
+  Cache-Control: no-cache
+
+/forgot-password
+  Cache-Control: no-cache
+
+/books
+  Cache-Control: no-cache
+
+/dashboard
+  Cache-Control: no-cache
+
+/notes
+  Cache-Control: no-cache
+
+/marking-keys
+  Cache-Control: no-cache
+
+/settings
+  Cache-Control: no-cache
+
+/help
+  Cache-Control: no-cache
+
+# Immutable content-hashed Next.js chunks can be cached for a year.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+/favicon.ico
+  Cache-Control: public, max-age=86400
+
+/hero.webp
+  Cache-Control: public, max-age=86400
+
+/assets/img/*
+  Cache-Control: public, max-age=86400
+
+# Admin portal is never indexed, framed, or cached.
+/admin
+  X-Robots-Tag: noindex, nofollow
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'
+  Cache-Control: no-store
+
+/admin/*
+  X-Robots-Tag: noindex, nofollow
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'; object-src 'none'; base-uri 'self'
+  Cache-Control: no-store
+
