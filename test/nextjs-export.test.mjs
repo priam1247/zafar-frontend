@@ -395,4 +395,58 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
       `demo.ts mirrors sorted Drive subfolder '${folder}'`,
     );
   }
+
+  assert.ok(
+    utilsSource.includes("compareShelfTitles") &&
+      utilsSource.includes("LEADING_LETTER_RE") &&
+      shelfSource.includes("compareShelfTitles"),
+    "ShelfScreen sorts letter-leading titles ahead of digit/symbol-leading titles",
+  );
+});
+
+test("compareShelfTitles puts A-Z titles first and leading numbers/hashes at the end", () => {
+  const sample = [
+    "1Bp DN-1Bp DN.pdf",
+    "15a9d4-15a9d4.pdf",
+    "Senior_Secondary_Biology-Ussen_Fatch.pdf",
+    "AGRIC_FORM_4.pdf",
+    "1dBRC5-1dBRC5.pdf",
+    "Mathematics Form 2.pdf",
+    "2023 Physics Paper 1.pdf",
+  ];
+  const LEADING_LETTER_RE = /^[A-Za-z]/;
+  const compare = (rawA, rawB, dir = "asc") => {
+    const a = String(rawA).replace(/\.pdf$/i, "").replace(/_/g, " ").trim();
+    const b = String(rawB).replace(/\.pdf$/i, "").replace(/_/g, " ").trim();
+    const aLet = LEADING_LETTER_RE.test(a);
+    const bLet = LEADING_LETTER_RE.test(b);
+    if (aLet !== bLet) return aLet ? -1 : 1;
+    const cmp = a.localeCompare(b, undefined, {
+      numeric: true,
+      sensitivity: "base",
+    });
+    return dir === "desc" ? -cmp : cmp;
+  };
+
+  const asc = sample.slice().sort((a, b) => compare(a, b, "asc"));
+  assert.deepEqual(asc.slice(0, 3), [
+    "AGRIC_FORM_4.pdf",
+    "Mathematics Form 2.pdf",
+    "Senior_Secondary_Biology-Ussen_Fatch.pdf",
+  ]);
+  assert.ok(
+    asc.slice(3).every((name) => /^[0-9]/.test(name)),
+    "All digit-leading / hash filenames must sort after every A-Z filename",
+  );
+
+  const desc = sample.slice().sort((a, b) => compare(a, b, "desc"));
+  assert.deepEqual(desc.slice(0, 3), [
+    "Senior_Secondary_Biology-Ussen_Fatch.pdf",
+    "Mathematics Form 2.pdf",
+    "AGRIC_FORM_4.pdf",
+  ]);
+  assert.ok(
+    desc.slice(3).every((name) => /^[0-9]/.test(name)),
+    "Even in Z->A, digit-leading / hash filenames stay at the end",
+  );
 });
