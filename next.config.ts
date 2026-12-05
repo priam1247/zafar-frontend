@@ -1,9 +1,11 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  // Static HTML/CSS/JS export to `out/` so Cloudflare Pages / Workers static
-  // assets serve it directly with zero Node runtime, matching Koyeb CORS.
+  // Static HTML/CSS/JS export to `web/` so Cloudflare Workers (`zafar-frontend`,
+  // whose dashboard asset directory is `web`) serves the new Next.js build
+  // directly with zero Node runtime and zero dashboard reconfiguration!
   output: "export",
+  distDir: "web",
   images: {
     unoptimized: true,
   },

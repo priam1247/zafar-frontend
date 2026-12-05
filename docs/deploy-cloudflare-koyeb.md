@@ -5,14 +5,14 @@ place to look when "the button isn't there" or "the app can't reach the API".
 
 | What | Where | Serves |
 | --- | --- | --- |
-| The site | Cloudflare Pages / Worker `zafar-frontend`, custom domain `studymw.netlibrary.dpdns.org` | everything exported to `out/` (`npm run build`) |
+| The site | Cloudflare Worker `zafar-frontend`, custom domain `studymw.netlibrary.dpdns.org` | everything exported to `web/` (`npm run build`) |
 | The API | Koyeb service running `zafar-backend` (`bloody-brigitta-…koyeb.app`) | `/auth/*`, `/drive/*`, `/requests`, `/site-config`, `/admin/*`, `/health` |
 | Signed downloads | Cloudflare Worker `download-proxy` | the redirect a download lands on after `/drive/download/{id}` |
 
 ### Cloudflare Build Settings (Next.js Static Export)
 
-- **Build command:** `npm run build`
-- **Build output / assets directory:** `out`
+- **Build output / assets directory:** `web` (`next.config.ts` sets `distDir: "web"` with `output: "export"`, and `web/` is committed so Cloudflare Workers Builds deploys straight out of `web/` even with an empty build command)
+- **Build command (when rebuilding from source):** `npm run build`
 - **Node.js version:** `20` (or `>=20.9.0`)
 - **Optional environment overrides** (already defaulted in `src/lib/api.ts`):
   - `NEXT_PUBLIC_API_BASE_URL=https://bloody-brigitta-ahzafar-de9b1709.koyeb.app`
