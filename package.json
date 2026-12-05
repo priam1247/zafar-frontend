@@ -1,5 +1,5 @@
 {
-  "name": "studymw-frontend",
+  "name": "zafar-frontend",
   "version": "2.0.0",
   "private": true,
   "description": "StudyMW — Malawian exam papers, marking keys, textbooks, and notes (Next.js + TypeScript + Tailwind CSS v4 + Motion, statically exported for Cloudflare).",
