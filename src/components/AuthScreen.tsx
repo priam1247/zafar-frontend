@@ -10,8 +10,10 @@ import { LegalModal, type LegalDocKind } from "./LegalModal";
 import { useToast } from "./ToastProvider";
 import {
   ApiError,
+  BCRYPT_MAX_PASSWORD_BYTES,
   GOOGLE_CLIENT_ID,
   HOME_ROUTE,
+  fetchCurrentUserProfile,
   forgetAdminHint,
   friendlyAuthError,
   getToken,
@@ -21,6 +23,7 @@ import {
   postJSON,
   setMe,
   setToken,
+  utf8ByteLength,
 } from "@/lib/api";
 import { setPendingAuth } from "@/lib/pending-auth";
 import { cn } from "@/lib/utils";
@@ -60,7 +63,7 @@ declare global {
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_RE = /^[a-zA-Z0-9_]+$/;
-const GMAIL_RE = /@gmail\.com$/i;
+const GMAIL_RE = /@(?:gmail|googlemail)\.com$/i;
 
 /**
  * The shared Login / Sign Up screen — 1:1 visual match with `studymw-auth-next`:
@@ -252,6 +255,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
         name: typeof claims.name === "string" ? claims.name : "",
         email: typeof claims.email === "string" ? claims.email : "",
       });
+      void fetchCurrentUserProfile();
       showToast("Signed in with Google");
       router.replace(HOME_ROUTE);
     } catch (err) {
@@ -367,6 +371,12 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
       }
       if (password.length < 8) {
         nextErrors.password = "Password must be at least 8 characters";
+      } else if (
+        password.length > 128 ||
+        utf8ByteLength(password) > BCRYPT_MAX_PASSWORD_BYTES
+      ) {
+        nextErrors.password =
+          "Password must be at most 72 characters (or 72 bytes)";
       }
       if (!terms) {
         nextErrors.terms = "Please agree to the Terms to continue";
@@ -416,6 +426,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
           email: trimmedEmail.includes("@") ? trimmedEmail : "",
           name: !trimmedEmail.includes("@") ? trimmedEmail : "",
         });
+        void fetchCurrentUserProfile();
         showToast("Welcome back!");
         router.replace(HOME_ROUTE);
       } catch (err) {

@@ -139,7 +139,7 @@ export function clearDemoSession() {
 type DocRow = {
   id: string;
   name: string;
-  category: string;
+  category: string | null;
   size_bytes: number;
 };
 
@@ -158,6 +158,43 @@ const BUCKET: Record<string, string> = {
   "marking-keys": "marking_keys",
 };
 
+/**
+ * Mirrors the exact sorted `troy website` Google Drive hierarchy:
+ *  - `Past Papers`: `MSCE Maneb`, `MSCE Mock`, `JCE Maneb`, `JCE Mock`
+ *  - `Primary`: `PSLC Maneb` + loose root PDF (`category: null`)
+ *  - `Books`: `Form 1`, `Form 2`, `Form 3`, `Form 4` + loose root PDFs (`category: null`)
+ *  - `Notes`: 15 subject folders + loose root PDFs (`category: null`)
+ *  - `Marking Keys`: `MSCE Maneb`, `MK MSCE Mock`, `MK JCE`, `JCE Mock Exams`
+ */
+const SECTION_SUBFOLDERS: Record<string, string[]> = {
+  papers: ["JCE Maneb", "JCE Mock", "MSCE Maneb", "MSCE Mock"],
+  primary: ["PSLC Maneb"],
+  books: ["Form 1", "Form 2", "Form 3", "Form 4"],
+  notes: [
+    "Additional Mathematics",
+    "Agriculture",
+    "Bible Knowledge",
+    "Biology",
+    "Chemistry",
+    "Chichewa",
+    "Computer",
+    "English",
+    "French",
+    "Geography",
+    "History",
+    "Home Economics",
+    "Mathematics",
+    "Physics",
+    "Social & Life Skills",
+  ],
+  "marking-keys": [
+    "JCE Mock Exams",
+    "MK JCE",
+    "MK MSCE Mock",
+    "MSCE Maneb",
+  ],
+};
+
 const DOCS: Record<string, DocRow[]> = {
   papers: [
     { id: "p1", name: "MSCE Mathematics 2024 Paper 1.pdf", category: "MSCE Maneb", size_bytes: 1184000 },
@@ -165,35 +202,46 @@ const DOCS: Record<string, DocRow[]> = {
     { id: "p3", name: "MSCE English 2023 Paper 1.pdf", category: "MSCE Maneb", size_bytes: 731000 },
     { id: "p4", name: "JCE Chichewa 2023 Paper 1.pdf", category: "JCE Maneb", size_bytes: 512000 },
     { id: "p5", name: "JCE Physical Science 2023 Paper 2.pdf", category: "JCE Maneb", size_bytes: 688000 },
-    { id: "p6", name: "MSCE Physics Mock 2025 Paper 1.pdf", category: "Mock", size_bytes: 803000 },
-    { id: "p7", name: "MSCE Geography 2022 Paper 2.pdf", category: "Other Past Papers", size_bytes: 654000 },
+    { id: "p6", name: "MSCE Physics Mock 2025 Paper 1.pdf", category: "MSCE Mock", size_bytes: 803000 },
+    { id: "p7", name: "JCE Mathematics Mock 2024 Paper 1.pdf", category: "JCE Mock", size_bytes: 654000 },
   ],
   primary: [
-    { id: "e1", name: "PSLC Mathematics 2024.pdf", category: "PSLC Maneb", size_bytes: 690000 },
-    { id: "e2", name: "PSLC English 2023.pdf", category: "PSLC Maneb", size_bytes: 574000 },
-    { id: "e3", name: "Standard 8 Science Mock 2025.pdf", category: "Primary Mock", size_bytes: 402000 },
+    { id: "e1", name: "buku chichewa_std_1.pdf", category: null, size_bytes: 2048000 },
+    { id: "e2", name: "PSLC Mathematics 2024.pdf", category: "PSLC Maneb", size_bytes: 690000 },
+    { id: "e3", name: "PSLC English 2023.pdf", category: "PSLC Maneb", size_bytes: 574000 },
     { id: "e4", name: "PSLC Chichewa 2023.pdf", category: "PSLC Maneb", size_bytes: 495000 },
   ],
   books: [
-    { id: "b1", name: "Senior Secondary Mathematics Form 3 Learner's Book.pdf", category: "Senior", size_bytes: 8420000 },
-    { id: "b2", name: "Senior Secondary Biology Form 4 Complete Guide.pdf", category: "Senior", size_bytes: 9150000 },
-    { id: "b3", name: "Junior Secondary Physical Science Form 2 Book.pdf", category: "Junior", size_bytes: 6110000 },
-    { id: "b4", name: "Junior Secondary Geography Form 1 Textbook.pdf", category: "Junior", size_bytes: 5340000 },
-    { id: "b5", name: "Senior Secondary Chemistry Form 3 & 4 Textbook.pdf", category: "Senior", size_bytes: 7820000 },
-    { id: "b6", name: "MSCE English Literature Anthology & Guide.pdf", category: "Senior", size_bytes: 4290000 },
+    { id: "b1", name: "Senior Secondary Mathematics Form 3 Learner's Book.pdf", category: "Form 3", size_bytes: 8420000 },
+    { id: "b2", name: "Senior Secondary Biology Form 4 Complete Guide.pdf", category: "Form 4", size_bytes: 9150000 },
+    { id: "b3", name: "Junior Secondary Physical Science Form 2 Book.pdf", category: "Form 2", size_bytes: 6110000 },
+    { id: "b4", name: "Junior Secondary Geography Form 1 Textbook.pdf", category: "Form 1", size_bytes: 5340000 },
+    { id: "b5", name: "AGRIC_FORM_4.pdf", category: null, size_bytes: 2800000 },
+    { id: "b6", name: "Senior_Secondary_Biology-Ussen_Fatch.pdf", category: null, size_bytes: 16200000 },
   ],
   notes: [
-    { id: "n1", name: "Form 4 Algebra & Trigonometry Summary Notes.pdf", category: "Senior", size_bytes: 384000 },
-    { id: "n2", name: "Form 3 Human Biology Revision Notes.pdf", category: "Senior", size_bytes: 421000 },
-    { id: "n3", name: "Form 1 Cell Structure & Osmosis Notes.pdf", category: "Junior", size_bytes: 297000 },
-    { id: "n4", name: "Form 2 Electricity & Magnetism Notes.pdf", category: "Junior", size_bytes: 345000 },
-    { id: "n5", name: "MSCE History of Central Africa Key Dates.pdf", category: "Senior", size_bytes: 512000 },
+    { id: "n1", name: "Form 4 Algebra & Trigonometry Summary Notes.pdf", category: "Mathematics", size_bytes: 384000 },
+    { id: "n2", name: "Form 3 Human Biology Revision Notes.pdf", category: "Biology", size_bytes: 421000 },
+    { id: "n3", name: "Coordinate Geometry & Calculus Pamphlet.pdf", category: "Additional Mathematics", size_bytes: 512000 },
+    { id: "n4", name: "Form 2 Electricity & Magnetism Notes.pdf", category: "Physics", size_bytes: 345000 },
+    { id: "n5", name: "History of Central Africa Key Dates.pdf", category: "History", size_bytes: 468000 },
+    { id: "n6", name: "Crop & Livestock Production Revision Notes.pdf", category: "Agriculture", size_bytes: 391000 },
+    { id: "n7", name: "Organic Chemistry & Stoichiometry Notes.pdf", category: "Chemistry", size_bytes: 439000 },
+    { id: "n8", name: "MSCE English Grammar & Composition Guide.pdf", category: "English", size_bytes: 358000 },
+    { id: "n9", name: "Ulimi ndi Malamulo a Chichewa.pdf", category: "Chichewa", size_bytes: 319000 },
+    { id: "n10", name: "Map Reading & Physical Geography Notes.pdf", category: "Geography", size_bytes: 472000 },
+    { id: "n11", name: "Synoptic Gospels & Prophets Revision.pdf", category: "Bible Knowledge", size_bytes: 334000 },
+    { id: "n12", name: "Citizenship, Governance & Life Skills Notes.pdf", category: "Social & Life Skills", size_bytes: 302000 },
+    { id: "n13", name: "EXAM SYLLABUS.pdf", category: null, size_bytes: 451000 },
+    { id: "n14", name: "BUSINESS-STUDIES-NOTES-F4.pdf", category: null, size_bytes: 618000 },
+    { id: "n15", name: "BUSINESS-STUDIES-NOTES-F1.pdf", category: null, size_bytes: 540000 },
   ],
   "marking-keys": [
     { id: "k1", name: "MSCE Mathematics 2024 Paper 1 Marking Key.pdf", category: "MSCE Maneb", size_bytes: 421000 },
     { id: "k2", name: "MSCE Biology 2024 Paper 2 Marking Key.pdf", category: "MSCE Maneb", size_bytes: 398000 },
-    { id: "k3", name: "JCE Physical Science 2023 Marking Key.pdf", category: "JCE Maneb", size_bytes: 388000 },
-    { id: "k4", name: "MSCE Physics Mock 2025 Marking Scheme.pdf", category: "Mock", size_bytes: 312000 },
+    { id: "k3", name: "JCE Physical Science 2023 Marking Key.pdf", category: "MK JCE", size_bytes: 388000 },
+    { id: "k4", name: "MSCE Physics Mock 2025 Marking Scheme.pdf", category: "MK MSCE Mock", size_bytes: 312000 },
+    { id: "k5", name: "JCE Mock Mathematics 2024 Marking Key.pdf", category: "JCE Mock Exams", size_bytes: 289000 },
   ],
 };
 
@@ -211,16 +259,18 @@ function ensureDocs() {
     "Geography",
     "History",
     "Agriculture",
-    "Social Studies",
+    "Social & Life Skills",
   ];
-  const categories = ["MSCE Maneb", "JCE Maneb", "Mock", "Other Past Papers"];
+  const categories = ["MSCE Maneb", "MSCE Mock", "JCE Maneb", "JCE Mock"];
   const years = [2025, 2024, 2023, 2022, 2021, 2020, 2019, 2018];
   let i = 0;
   while (DOCS.papers.length < 145) {
     const category = categories[i % categories.length];
+    const examPrefix = category.startsWith("JCE") ? "JCE" : "MSCE";
+    const mockTag = category.includes("Mock") ? " Mock" : "";
     DOCS.papers.push({
       id: `pp${i}`,
-      name: `${category.split(" ")[0]} ${subjects[i % subjects.length]} ${
+      name: `${examPrefix} ${subjects[i % subjects.length]}${mockTag} ${
         years[(i * 3) % years.length]
       } Paper ${1 + (i % 2)}.pdf`,
       category,
@@ -307,8 +357,61 @@ export async function handleDemoRequest(
       featured: ["b1", "p1", "n1", "k1"],
     });
   }
+  if (pathname === "/auth/me" && method === "GET") {
+    let saved = { name: "Chisomo Banda", email: "chisomo.banda@gmail.com" };
+    if (typeof window !== "undefined") {
+      try {
+        const raw = JSON.parse(window.localStorage.getItem(ME_KEY) || "null");
+        if (raw && typeof raw === "object") {
+          saved = {
+            name: raw.name || saved.name,
+            email: raw.email || saved.email,
+          };
+        }
+      } catch {
+        // ignore
+      }
+    }
+    return jsonResponse(200, {
+      id: 1,
+      name: saved.name,
+      email: saved.email,
+      is_verified: true,
+      created_at: "2026-09-01T08:00:00Z",
+    });
+  }
+  if (pathname === "/auth/name" && method === "PATCH") {
+    const parsed = options?.body ? JSON.parse(String(options.body)) : {};
+    const nextName = String(parsed?.name || "").trim() || "Chisomo Banda";
+    return jsonResponse(200, {
+      id: 1,
+      name: nextName,
+      email: "chisomo.banda@gmail.com",
+      is_verified: true,
+      created_at: "2026-09-01T08:00:00Z",
+    });
+  }
+  if (pathname === "/auth/logout" && method === "POST") {
+    return jsonResponse(200, { detail: "Signed out" });
+  }
+  if (pathname === "/auth/refresh" && method === "POST") {
+    return jsonResponse(200, {
+      access_token: DEMO_TOKEN,
+      token_type: "bearer",
+    });
+  }
   if (pathname === "/auth/quota") {
     return jsonResponse(200, readDemoQuota());
+  }
+  if (pathname === "/drive/health") {
+    return jsonResponse(200, {
+      connected: true,
+      top_level_items_count: 5,
+      folders_count: 5,
+      sections_found: 5,
+      sections_expected: 5,
+      missing_sections: [],
+    });
   }
   if (pathname === "/admin/whoami") {
     const params =
@@ -326,6 +429,10 @@ export async function handleDemoRequest(
   }
   if (pathname === "/drive/categories") {
     const sec = url.searchParams.get("section") || "papers";
+    const folders = SECTION_SUBFOLDERS[sec];
+    if (folders) {
+      return jsonResponse(200, folders.slice());
+    }
     const rows = DOCS[sec] || [];
     const seen = new Set<string>();
     rows.forEach((r) => {
@@ -342,7 +449,7 @@ export async function handleDemoRequest(
 
     let rows = (DOCS[sec] || []).slice();
     if (cat) {
-      rows = rows.filter((r) => r.category.toLowerCase() === cat);
+      rows = rows.filter((r) => (r.category || "").toLowerCase() === cat);
     }
     if (q) {
       rows = rows.filter((r) => r.name.toLowerCase().includes(q));
@@ -391,6 +498,9 @@ export async function handleDemoRequest(
     return jsonResponse(200, { confirmed: true });
   }
   if (pathname === "/requests" && method === "POST") {
+    return jsonResponse(201, { ok: true });
+  }
+  if (pathname === "/reports" && method === "POST") {
     return jsonResponse(201, { ok: true });
   }
   if (pathname.startsWith("/admin/overview")) {

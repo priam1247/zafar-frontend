@@ -13,13 +13,16 @@ import {
   authGet,
   clearRecentDownloads,
   fetchAdminWhoami,
+  fetchCurrentUserProfile,
   fullName,
   getMe,
   getRecentDownloads,
   initials,
   isAdminRole,
   readQuotaBucket,
+  safeMessage,
   signOut,
+  updateDisplayName,
 } from "@/lib/api";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { cn, formatWhen } from "@/lib/utils";
@@ -65,6 +68,10 @@ export function SettingsScreen() {
   const [email, setEmail] = useState("");
   const [adminRole, setAdminRole] = useState<string | null>(null);
 
+  const [editingName, setEditingName] = useState(false);
+  const [nameDraft, setNameDraft] = useState("");
+  const [savingName, setSavingName] = useState(false);
+
   const [quota, setQuota] = useState<QuotaResponse | null>(null);
   const [quotaLoading, setQuotaLoading] = useState(true);
   const [recent, setRecent] = useState<RecentDownload[]>([]);
@@ -87,6 +94,16 @@ export function SettingsScreen() {
     setEmail(me.email || "");
     setRecent(getRecentDownloads());
 
+    fetchCurrentUserProfile()
+      .then((profile) => {
+        if (profile) {
+          setName(fullName());
+          setUserInitials(initials());
+          setEmail(profile.email || "");
+        }
+      })
+      .catch(() => {});
+
     authGet<QuotaResponse>("/auth/quota")
       .then((res) => setQuota(res))
       .catch(() => {})
@@ -100,6 +117,27 @@ export function SettingsScreen() {
       })
       .catch(() => {});
   }, []);
+
+  async function handleSaveName(e: React.FormEvent) {
+    e.preventDefault();
+    const cleaned = nameDraft.trim();
+    if (!cleaned || cleaned.length > 80) {
+      showToast("Enter a display name between 1 and 80 characters.");
+      return;
+    }
+    setSavingName(true);
+    try {
+      await updateDisplayName(cleaned);
+      setName(fullName());
+      setUserInitials(initials());
+      setEditingName(false);
+      showToast("Display name updated.");
+    } catch (err) {
+      showToast(safeMessage(err, "Could not update your display name."));
+    } finally {
+      setSavingName(false);
+    }
+  }
 
   function handleClearHistory() {
     clearRecentDownloads();
@@ -143,7 +181,56 @@ export function SettingsScreen() {
               </div>
             </div>
 
+            {editingName ? (
+              <form
+                onSubmit={(e) => void handleSaveName(e)}
+                className="mt-4 flex flex-col gap-2 border-t border-line pt-4 sm:flex-row"
+              >
+                <label htmlFor="settingsDisplayName" className="sr-only">
+                  Display name
+                </label>
+                <input
+                  id="settingsDisplayName"
+                  type="text"
+                  maxLength={80}
+                  value={nameDraft}
+                  onChange={(e) => setNameDraft(e.target.value)}
+                  placeholder="Your display name"
+                  className="min-w-0 flex-1 rounded-full border border-line bg-white px-4 py-2 text-xs text-neutral-900 focus:border-brand-700 focus:outline-none"
+                />
+                <div className="flex gap-2">
+                  <button
+                    type="submit"
+                    disabled={savingName}
+                    className="rounded-full bg-linear-to-r from-brand-900 to-brand-500 px-4 py-2 text-xs font-semibold text-white shadow-sm disabled:opacity-60"
+                  >
+                    {savingName ? "Saving…" : "Save"}
+                  </button>
+                  <button
+                    type="button"
+                    disabled={savingName}
+                    onClick={() => setEditingName(false)}
+                    className="rounded-full border border-line bg-white px-3.5 py-2 text-xs font-semibold text-neutral-700 hover:bg-neutral-50"
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            ) : null}
+
             <div className="mt-4 flex flex-wrap gap-2 border-t border-line pt-4">
+              {!editingName && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setNameDraft(name === "Student" ? "" : name);
+                    setEditingName(true);
+                  }}
+                  className="rounded-full border border-line bg-white px-4 py-2 text-xs font-semibold text-neutral-800 transition hover:border-brand-700/40"
+                >
+                  Edit display name
+                </button>
+              )}
               <Link
                 href={
                   email

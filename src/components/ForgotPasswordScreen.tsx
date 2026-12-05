@@ -10,7 +10,12 @@ import { PasswordField } from "./PasswordField";
 import { SuccessScreen } from "./SuccessScreen";
 import { PhoneShell } from "./PhoneShell";
 import { useToast } from "./ToastProvider";
-import { friendlyAuthError, postJSON } from "@/lib/api";
+import {
+  BCRYPT_MAX_PASSWORD_BYTES,
+  friendlyAuthError,
+  postJSON,
+  utf8ByteLength,
+} from "@/lib/api";
 import { getPendingEmail, setPendingAuth } from "@/lib/pending-auth";
 import { cn } from "@/lib/utils";
 
@@ -89,6 +94,12 @@ export function ForgotPasswordScreen() {
     }
     if (newPassword.length < 8) {
       setPasswordError("Password must be at least 8 characters");
+      hasErr = true;
+    } else if (
+      newPassword.length > 128 ||
+      utf8ByteLength(newPassword) > BCRYPT_MAX_PASSWORD_BYTES
+    ) {
+      setPasswordError("Password must be at most 72 characters (or 72 bytes)");
       hasErr = true;
     }
     if (confirmPassword !== newPassword) {

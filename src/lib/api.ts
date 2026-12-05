@@ -78,6 +78,33 @@ export type AdminWhoami = {
   role?: AdminRole | null;
 };
 
+export type DriveHealth = {
+  connected: boolean;
+  top_level_items_count?: number;
+  folders_count?: number;
+  sections_found?: number;
+  sections_expected?: number;
+  missing_sections?: string[];
+};
+
+export type UserProfileOut = {
+  id: number;
+  name?: string | null;
+  email?: string | null;
+  is_verified: boolean;
+  created_at: string;
+};
+
+/** bcrypt only reads the first 72 UTF-8 bytes of a password (`schemas.py`). */
+export const BCRYPT_MAX_PASSWORD_BYTES = 72;
+
+export function utf8ByteLength(value: string): number {
+  if (typeof TextEncoder !== "undefined") {
+    return new TextEncoder().encode(value).length;
+  }
+  return encodeURIComponent(value).replace(/%[A-F\d]{2}/g, "U").length;
+}
+
 export type RecentDownload = {
   id: string;
   name: string;
@@ -208,6 +235,19 @@ export function clearToken() {
 }
 
 export function signOut() {
+  const tok = getToken();
+  // Fire-and-forget server-side revocation (`POST /auth/logout` bumps
+  // `tokens_valid_from` so every pre-existing token on shared devices dies).
+  if (tok && !isDemoToken(tok)) {
+    fetchWithTimeout(
+      `${getApiBaseUrl()}/auth/logout`,
+      {
+        method: "POST",
+        headers: { Authorization: `Bearer ${tok}` },
+      },
+      5000,
+    ).catch(() => {});
+  }
   clearToken();
   adminWhoamiInflight = null;
   if (typeof window === "undefined") return;
@@ -753,6 +793,137 @@ export async function fetchSiteConfig(force = false): Promise<SiteConfig | null>
   } catch {
     return null;
   }
+}
+
+/**
+ * Sync local `zafar_me` display profile from `GET /auth/me` (tokens no longer
+ * carry `name` or `email` claims in `zafar-backend`). Also silently renews the
+ * 12-hour JWT via `POST /auth/refresh` once it enters the last third of its life.
+ */
+let refreshInflight: Promise<void> | null = null;
+
+export async function maybeRefreshSession(): Promise<void> {
+  const tok = getToken();
+  if (!tok || isDemoToken(tok)) return;
+  const claims = jwtPayload(tok);
+  const iat = typeof claims?.iat === "number" ? claims.iat : null;
+  const exp = typeof claims?.exp === "number" ? claims.exp : null;
+  if (!iat || !exp || exp <= iat) return;
+
+  const nowSec = Date.now() / 1000;
+  const lifetime = exp - iat;
+  const age = nowSec - iat;
+  // Backend allows refresh in the last third of life (e.g. >= 480 min of 720 min)
+  if (age < (lifetime * 2) / 3 || nowSec >= exp) return;
+  if (refreshInflight) return refreshInflight;
+
+  refreshInflight = (async () => {
+    try {
+      const res = await apiFetchRaw(
+        "/auth/refresh",
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${tok}` },
+        },
+        8000,
+      );
+      if (res.status === 200) {
+        const body = await parseJsonResponse<{ access_token?: string }>(res);
+        if (body?.access_token) {
+          const inLocal =
+            typeof window !== "undefined" &&
+            Boolean(window.localStorage.getItem(TOKEN_KEY));
+          setToken(body.access_token, inLocal);
+        }
+      }
+    } catch {
+      // ignore transient network/refresh_not_due responses
+    } finally {
+      refreshInflight = null;
+    }
+  })();
+  return refreshInflight;
+}
+
+export async function fetchCurrentUserProfile(): Promise<UserProfileOut | null> {
+  const tok = getToken();
+  if (!tok) return null;
+  try {
+    const res = await apiFetchRaw(
+      "/auth/me",
+      { headers: { Authorization: `Bearer ${tok}` } },
+      8000,
+    );
+    if (res.status === 401) {
+      handleUnauthorized();
+    }
+    if (res.status !== 200) return null;
+    const profile = await parseJsonResponse<UserProfileOut>(res);
+    if (profile) {
+      setMe({
+        email: profile.email || "",
+        name: profile.name || "",
+      });
+    }
+    return profile;
+  } catch {
+    return null;
+  }
+}
+
+export async function updateDisplayName(name: string): Promise<UserProfileOut> {
+  const token = getToken();
+  if (!token) handleUnauthorized();
+  const res = await apiFetchRaw(
+    "/auth/name",
+    {
+      method: "PATCH",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ name: name.trim() }),
+    },
+    REQUEST_TIMEOUT_MS,
+  );
+  if (res.status === 401) handleUnauthorized();
+  const updated = await parseJsonResponse<UserProfileOut>(res);
+  setMe({
+    name: updated.name || name.trim(),
+    email: updated.email || "",
+  });
+  return updated;
+}
+
+export async function fetchDriveHealth(): Promise<DriveHealth | null> {
+  const token = getToken();
+  if (!token) return null;
+  try {
+    const res = await apiFetchRaw(
+      "/drive/health",
+      { headers: { Authorization: `Bearer ${token}` } },
+      12000,
+    );
+    if (res.status !== 200) return null;
+    return await parseJsonResponse<DriveHealth>(res);
+  } catch {
+    return null;
+  }
+}
+
+export async function submitFileReport(payload: {
+  file_id: string;
+  reason: string;
+  note?: string;
+}): Promise<unknown> {
+  const clean: Record<string, unknown> = {
+    file_id: payload.file_id.trim(),
+    reason: payload.reason.trim(),
+  };
+  if (payload.note && payload.note.trim()) {
+    clean.note = payload.note.trim();
+  }
+  return authPostJSON("/reports", clean);
 }
 
 let adminWhoamiInflight: Promise<AdminWhoami | null> | null = null;
