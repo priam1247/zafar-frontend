@@ -1,0 +1,24 @@
+# Backward compatibility for legacy .html bookmarks and retired routes.
+/index.html         /               301
+/login.html         /login          301
+/register           /signup         301
+/register/          /signup         301
+/register.html      /signup         301
+/verify.html        /verify         301
+/books.html         /books          301
+/dashboard.html     /dashboard      301
+/papers             /dashboard      301
+/papers/            /dashboard      301
+/notes.html         /notes          301
+/marking-keys.html  /marking-keys   301
+/settings.html      /settings       301
+/help.html          /help           301
+/admin.html         /admin          301
+
+# Retired sections redirect to Books shelf.
+/favorites          /books          301
+/favorites/         /books          301
+/favorites.html     /books          301
+/downloads          /books          301
+/downloads/         /books          301
+/downloads.html     /books          301

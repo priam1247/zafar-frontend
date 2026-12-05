@@ -1,0 +1,18 @@
+# StudyMW — https://studymw.netlibrary.dpdns.org
+#
+# The catalogue pages only exist after signing in; public visitors read the
+# auth/landing routes. /_next/ and /assets/ stay open for crawlers and favicons.
+User-agent: *
+Allow: /
+Disallow: /dashboard
+Disallow: /dashboard.html
+Disallow: /books
+Disallow: /books.html
+Disallow: /notes
+Disallow: /notes.html
+Disallow: /marking-keys
+Disallow: /marking-keys.html
+Disallow: /settings
+Disallow: /settings.html
+Disallow: /admin
+Disallow: /admin.html
