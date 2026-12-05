@@ -2,11 +2,10 @@
 
 /* ---------------------------------------------------------------------------
    STUDYMW design tokens (Tailwind CSS v4 theme)
-   Mapped directly from studymw-auth-next:
      #135166  brand-900  — primary buttons, active tabs/pills
      #16607A  brand-700  — focus rings, links, accents
      #1D7390  brand-500  — gradient end
-     #479FD6 / #7CC1E8 / #BAE4F2 — sky gradient page background
+     #F4F5F3  canvas     — clean neutral page canvas
      #F7F7F5  field      — input / subtle card background
      #E2E2DF  line       — input / divider border
 --------------------------------------------------------------------------- */
@@ -17,9 +16,7 @@
   --color-brand-900: #135166;
   --color-brand-700: #16607a;
   --color-brand-500: #1d7390;
-  --color-brand-300: #479fd6;
-  --color-brand-200: #7cc1e8;
-  --color-brand-100: #bae4f2;
+  --color-canvas: #f4f5f3;
   --color-field: #f7f7f5;
   --color-line: #e2e2df;
 }
@@ -31,15 +28,15 @@
    sheet keeps a usable, scrollable band below it. */
 @custom-variant landscape-short (@media (max-height: 500px));
 
-/* Sky gradient page background (155deg angle matching studymw-auth-next) */
+/* Clean neutral page canvas */
 html,
 body {
   overflow-x: clip;
 }
 
 body {
-  background: linear-gradient(155deg, #479fd6 0%, #7cc1e8 52%, #bae4f2 100%);
-  background-attachment: fixed;
+  background-color: #f4f5f3;
+  color: #171717;
 }
 
 /* ---------------------------------------------------------------------------

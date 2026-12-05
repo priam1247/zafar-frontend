@@ -834,7 +834,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
                 className={cn(
                   "flex flex-col justify-between gap-3 rounded-2xl border p-4 transition",
                   isFeatured
-                    ? "border-brand-700/35 bg-brand-100/20"
+                    ? "border-brand-700/35 bg-brand-700/6"
                     : "border-line bg-field/80 hover:border-brand-700/30 hover:bg-white",
                 )}
               >
