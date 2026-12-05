@@ -345,7 +345,7 @@ export function AppShell({
         )}
       >
         {/* Desktop Sidebar Navigation (`lg:flex`) */}
-        <aside className="sticky top-5 hidden w-64 shrink-0 flex-col rounded-[28px] bg-white/95 p-5 shadow-[0_24px_60px_rgba(12,48,74,0.20)] ring-1 ring-black/8 backdrop-blur lg:flex">
+        <aside className="sticky top-5 hidden w-64 shrink-0 flex-col rounded-[28px] bg-white p-5 shadow-[0_14px_38px_rgba(15,23,42,0.06)] ring-1 ring-line lg:flex">
           <Link
             href={withQuery("/books")}
             className="flex items-center gap-3 px-2 py-1"
@@ -460,7 +460,7 @@ export function AppShell({
         </aside>
 
         {/* Main Card Shell (Hero photo header + overlapping rounded-[28px] white sheet) */}
-        <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-white sm:rounded-[34px] sm:shadow-[0_24px_60px_rgba(12,48,74,0.25)] sm:ring-1 sm:ring-black/10">
+        <div className="flex min-w-0 flex-1 flex-col overflow-hidden bg-white sm:rounded-[34px] sm:shadow-[0_14px_42px_rgba(15,23,42,0.07)] sm:ring-1 sm:ring-line">
           {/* Compact Hero Photo Header — echoes HeroHeader from studymw-auth-next */}
           <header className="relative min-h-[168px] w-full shrink-0 overflow-hidden sm:min-h-[184px]">
             {/* eslint-disable-next-line @next/next/no-img-element */}

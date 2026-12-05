@@ -2,8 +2,7 @@ import { PhoneShell } from "@/components/PhoneShell";
 
 /**
  * Shared layout for `/`, `/login`, `/signup`, `/verify`, `/forgot-password`:
- * centers the `PhoneShell` over the sky gradient backdrop, matching
- * `studymw-auth-next` 1:1.
+ * centers the `PhoneShell` over the clean neutral canvas.
  */
 export default function AuthLayout({
   children,
