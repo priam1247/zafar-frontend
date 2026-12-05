@@ -62,3 +62,45 @@ export function groupCount(n: number): string {
     return String(n);
   }
 }
+
+const LEADING_LETTER_RE = /^[A-Za-z]/;
+
+/**
+ * Human-friendly shelf filename comparator:
+ *  - Titles beginning with a letter (`A`–`Z`) ALWAYS sort BEFORE titles
+ *    beginning with digits (`0`–`9`) or symbols (e.g. Drime hash filenames
+ *    like `1Bp DN-1Bp DN` or year-prefixed files like `2019 Biology`),
+ *    so numeric/hash entries appear at the end instead of hijacking the top
+ *    of the shelf.
+ *  - Within the same bucket, compares naturally (`numeric: true`,
+ *    case-insensitive).
+ *  - When `direction === "desc"` (`Z -> A`), letters still come first (`Z -> A`)
+ *    and numeric/symbol titles stay at the end (`9 -> 0`).
+ */
+export function compareShelfTitles(
+  rawA: string,
+  rawB: string,
+  direction: "asc" | "desc" = "asc",
+): number {
+  const a = String(rawA || "")
+    .replace(/\.pdf$/i, "")
+    .replace(/_/g, " ")
+    .trim();
+  const b = String(rawB || "")
+    .replace(/\.pdf$/i, "")
+    .replace(/_/g, " ")
+    .trim();
+
+  const aStartsLetter = LEADING_LETTER_RE.test(a);
+  const bStartsLetter = LEADING_LETTER_RE.test(b);
+
+  if (aStartsLetter !== bStartsLetter) {
+    return aStartsLetter ? -1 : 1;
+  }
+
+  const cmp = a.localeCompare(b, undefined, {
+    numeric: true,
+    sensitivity: "base",
+  });
+  return direction === "desc" ? -cmp : cmp;
+}

@@ -31,9 +31,15 @@ import {
 } from "@/lib/api";
 import { isDemoMode } from "@/lib/demo";
 import { useFocusTrap } from "@/lib/use-focus-trap";
-import { cn, formatSize, groupCount, waitPhrase } from "@/lib/utils";
+import {
+  cn,
+  compareShelfTitles,
+  formatSize,
+  groupCount,
+  waitPhrase,
+} from "@/lib/utils";
 
-const PAGE_SIZE = 50;
+const PAGE_SIZE = 200;
 
 export type ShelfVariant = "books" | "papers" | "notes" | "marking_keys";
 
@@ -377,7 +383,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
     void fetchPage(0, false);
   }, [fetchPage]);
 
-  // Sorted items view
+  // Sorted items view (letters A–Z always sort ahead of leading digits/symbols)
   const sortedItems = useMemo(() => {
     const copy = items.slice();
     copy.sort((a, b) => {
@@ -385,14 +391,14 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       const sizeB = b.size_bytes ?? b.size ?? 0;
       switch (sortBy) {
         case "name-desc":
-          return b.name.localeCompare(a.name, undefined, { numeric: true });
+          return compareShelfTitles(a.name, b.name, "desc");
         case "size-desc":
-          return sizeB - sizeA;
+          return sizeB - sizeA || compareShelfTitles(a.name, b.name, "asc");
         case "size-asc":
-          return sizeA - sizeB;
+          return sizeA - sizeB || compareShelfTitles(a.name, b.name, "asc");
         case "name-asc":
         default:
-          return a.name.localeCompare(b.name, undefined, { numeric: true });
+          return compareShelfTitles(a.name, b.name, "asc");
       }
     });
     return copy;
@@ -957,13 +963,16 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
                 </div>
 
                 <div className="flex items-center justify-between gap-2 border-t border-line/70 pt-2.5">
-                  <div className="flex items-center gap-2 text-xs font-medium text-neutral-500">
+                  <div className="flex items-center gap-1.5 text-xs font-medium text-neutral-500">
                     <span>{sizeLabel ? `${sizeLabel} · PDF` : "PDF"}</span>
+                    <span aria-hidden="true" className="text-neutral-300">
+                      ·
+                    </span>
                     <button
                       type="button"
                       onClick={() => openReportDialog(doc)}
                       aria-label={`Report an issue with ${cleanDisplayTitle(doc.name)}`}
-                      className="rounded-md px-1.5 py-0.5 text-[11px] font-medium text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
+                      className="rounded-md px-1 py-0.5 text-[11px] font-medium text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
                     >
                       Report
                     </button>
