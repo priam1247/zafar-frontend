@@ -911,21 +911,6 @@ export async function fetchDriveHealth(): Promise<DriveHealth | null> {
   }
 }
 
-export async function submitFileReport(payload: {
-  file_id: string;
-  reason: string;
-  note?: string;
-}): Promise<unknown> {
-  const clean: Record<string, unknown> = {
-    file_id: payload.file_id.trim(),
-    reason: payload.reason.trim(),
-  };
-  if (payload.note && payload.note.trim()) {
-    clean.note = payload.note.trim();
-  }
-  return authPostJSON("/reports", clean);
-}
-
 let adminWhoamiInflight: Promise<AdminWhoami | null> | null = null;
 
 export async function fetchAdminWhoami(

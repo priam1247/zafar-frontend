@@ -360,9 +360,13 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
       apiSource.includes("/auth/me") &&
       apiSource.includes("/auth/name") &&
       apiSource.includes("/drive/health") &&
-      apiSource.includes("/reports") &&
       apiSource.includes("BCRYPT_MAX_PASSWORD_BYTES"),
-    "api.ts wires logout, refresh, profile sync, display-name update, drive health, file reports, and 72-byte password guard",
+    "api.ts wires logout, refresh, profile sync, display-name update, drive health, and 72-byte password guard",
+  );
+  assert.ok(
+    !shelfSource.includes("openReportDialog") &&
+      !shelfSource.includes("reportDoc"),
+    "ShelfScreen cards have no Report button or modal",
   );
 
   const authSource = fs.readFileSync(

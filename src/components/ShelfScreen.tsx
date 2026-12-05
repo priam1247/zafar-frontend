@@ -2,7 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { AnimatePresence, motion } from "motion/react";
 import { AppShell, type NavTabId, type QuotaBadgeState } from "./AppShell";
 import { useToast } from "./ToastProvider";
 import {
@@ -27,10 +26,8 @@ import {
   readQuotaBucket,
   recordDownload,
   safeMessage,
-  submitFileReport,
 } from "@/lib/api";
 import { isDemoMode } from "@/lib/demo";
-import { useFocusTrap } from "@/lib/use-focus-trap";
 import {
   cn,
   compareShelfTitles,
@@ -89,14 +86,6 @@ function formatCategoryLabel(raw: string): string {
   if (raw === "MK JCE") return "JCE Maneb";
   return raw;
 }
-
-const REPORT_REASONS = [
-  "Broken or corrupt PDF",
-  "File too large / failed to download",
-  "Wrong subject, form, or year",
-  "Duplicate or missing pages",
-  "Other issue",
-] as const;
 
 export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
   const { showToast } = useToast();
@@ -186,12 +175,6 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
   const [activeDownloadId, setActiveDownloadId] = useState<string | null>(null);
   const [downloadStage, setDownloadStage] = useState<string>("");
   const [downloadedIds, setDownloadedIds] = useState<Set<string>>(new Set());
-
-  const [reportDoc, setReportDoc] = useState<DriveDoc | null>(null);
-  const [reportReason, setReportReason] = useState<string>(REPORT_REASONS[0]);
-  const [reportNote, setReportNote] = useState("");
-  const [reportSubmitting, setReportSubmitting] = useState(false);
-  const reportTrapRef = useFocusTrap(Boolean(reportDoc));
 
   const loadSeqRef = useRef(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -487,20 +470,11 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       } else {
         const resp = await fetchWithTimeout(resolvedUrl, {}, FILE_TIMEOUT_MS);
         if (!resp.ok) {
-          let workerText = "";
-          try {
-            workerText = (await resp.text()).trim();
-          } catch {
-            // ignore
-          }
           if (resp.status === 403) {
             throw new ApiError(
               "That download link expired before finishing. Tap Download again for a fresh link.",
               { status: 403 },
             );
-          }
-          if (workerText && /too large|report it/i.test(workerText)) {
-            throw new ApiError(workerText, { status: resp.status });
           }
           throw new ApiError(
             "Could not finish downloading the PDF. Your allowance was not permanently charged.",
@@ -562,44 +536,6 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       setDownloadBusy(false);
       setActiveDownloadId(null);
       setDownloadStage("");
-    }
-  }
-
-  useEffect(() => {
-    if (!reportDoc) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape" && !reportSubmitting) {
-        setReportDoc(null);
-      }
-    }
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [reportDoc, reportSubmitting]);
-
-  function openReportDialog(doc: DriveDoc) {
-    setReportDoc(doc);
-    setReportReason(REPORT_REASONS[0]);
-    setReportNote("");
-  }
-
-  async function handleSubmitReport(e: React.FormEvent) {
-    e.preventDefault();
-    if (!reportDoc || reportSubmitting) return;
-    setReportSubmitting(true);
-    try {
-      await submitFileReport({
-        file_id: String(reportDoc.id),
-        reason: reportReason,
-        note: reportNote,
-      });
-      setReportDoc(null);
-      showToast("Thanks — your report has been sent to the STUDYMW team.");
-    } catch (err) {
-      showToast(
-        safeMessage(err, "Could not submit that report right now. Try again."),
-      );
-    } finally {
-      setReportSubmitting(false);
     }
   }
 
@@ -962,21 +898,10 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
                   </div>
                 </div>
 
-                <div className="flex items-center justify-between gap-2 border-t border-line/70 pt-2.5">
-                  <div className="flex items-center gap-1.5 text-xs font-medium text-neutral-500">
-                    <span>{sizeLabel ? `${sizeLabel} · PDF` : "PDF"}</span>
-                    <span aria-hidden="true" className="text-neutral-300">
-                      ·
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => openReportDialog(doc)}
-                      aria-label={`Report an issue with ${cleanDisplayTitle(doc.name)}`}
-                      className="rounded-md px-1 py-0.5 text-[11px] font-medium text-neutral-400 transition hover:bg-neutral-100 hover:text-neutral-700"
-                    >
-                      Report
-                    </button>
-                  </div>
+                <div className="flex items-center justify-between gap-3 border-t border-line/70 pt-2.5">
+                  <span className="text-xs font-medium text-neutral-500">
+                    {sizeLabel ? `${sizeLabel} · PDF` : "PDF"}
+                  </span>
 
                   <button
                     type="button"
@@ -1052,110 +977,6 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
           Request a missing file →
         </Link>
       </div>
-
-      {/* Report Broken / Oversized File Modal (`POST /reports`) */}
-      <AnimatePresence>
-        {reportDoc && (
-          <div
-            className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="reportFileDialogTitle"
-          >
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              transition={{ duration: 0.15 }}
-              className="fixed inset-0 bg-black/45 backdrop-blur-[2px]"
-              onClick={() => {
-                if (!reportSubmitting) setReportDoc(null);
-              }}
-            />
-            <motion.div
-              ref={reportTrapRef}
-              tabIndex={-1}
-              initial={{ opacity: 0, y: 20 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 12 }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
-              className="relative z-10 w-full max-w-[420px] rounded-t-[28px] bg-white p-6 shadow-2xl sm:rounded-[28px]"
-            >
-              <h2
-                id="reportFileDialogTitle"
-                className="text-base font-bold text-neutral-900"
-              >
-                Report an issue with this file
-              </h2>
-              <p className="mt-1 truncate text-xs font-medium text-neutral-600">
-                {cleanDisplayTitle(reportDoc.name)}
-              </p>
-
-              <form
-                onSubmit={(e) => void handleSubmitReport(e)}
-                className="mt-4 space-y-3"
-              >
-                <div>
-                  <label
-                    htmlFor="reportReasonSelect"
-                    className="mb-1.5 block text-xs font-semibold text-neutral-700"
-                  >
-                    What&apos;s wrong?
-                  </label>
-                  <select
-                    id="reportReasonSelect"
-                    value={reportReason}
-                    onChange={(e) => setReportReason(e.target.value)}
-                    className="select-clean h-10 w-full rounded-xl border border-line bg-field pl-3 text-xs font-medium text-neutral-900 focus:border-brand-700 focus:bg-white focus:outline-none"
-                  >
-                    {REPORT_REASONS.map((r) => (
-                      <option key={r} value={r}>
-                        {r}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="reportNoteInput"
-                    className="mb-1.5 block text-xs font-semibold text-neutral-700"
-                  >
-                    Extra detail (optional)
-                  </label>
-                  <textarea
-                    id="reportNoteInput"
-                    rows={2}
-                    maxLength={400}
-                    value={reportNote}
-                    onChange={(e) => setReportNote(e.target.value)}
-                    placeholder="e.g. Pages 4–6 are blank, or large PDF failed to download"
-                    className="w-full rounded-xl border border-line bg-field px-3 py-2 text-xs text-neutral-900 placeholder:text-neutral-400 focus:border-brand-700 focus:bg-white focus:outline-none"
-                  />
-                </div>
-
-                <div className="flex gap-2.5 pt-2">
-                  <button
-                    type="button"
-                    disabled={reportSubmitting}
-                    onClick={() => setReportDoc(null)}
-                    className="flex-1 rounded-full border border-line bg-field py-2.5 text-xs font-semibold text-neutral-800 transition hover:bg-neutral-200/70"
-                  >
-                    Cancel
-                  </button>
-                  <button
-                    type="submit"
-                    disabled={reportSubmitting}
-                    className="flex-1 rounded-full bg-linear-to-r from-brand-900 to-brand-500 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:brightness-105 disabled:opacity-60"
-                  >
-                    {reportSubmitting ? "Sending…" : "Submit report"}
-                  </button>
-                </div>
-              </form>
-            </motion.div>
-          </div>
-        )}
-      </AnimatePresence>
     </AppShell>
   );
 }
