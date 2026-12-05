@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import {
   type QuotaSection,
@@ -19,7 +19,13 @@ import {
   signOut,
 } from "@/lib/api";
 import { isDemoMode } from "@/lib/demo";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 import { cn } from "@/lib/utils";
+
+let sessionBootstrapped = false;
+let cachedSiteConfigMem: SiteConfig | null = null;
+let cachedIsAdminMem = false;
+let confirmsFlushedOnce = false;
 
 export type NavTabId =
   | "books"
@@ -234,19 +240,24 @@ export function AppShell({
   children,
 }: AppShellProps) {
   const router = useRouter();
-  const pathname = usePathname();
 
-  const [authReady, setAuthReady] = useState(false);
+  const [authReady, setAuthReady] = useState(sessionBootstrapped);
   const [demoActive, setDemoActive] = useState(false);
   const [querySuffix, setQuerySuffix] = useState("");
   const [userLabel, setUserLabel] = useState("Student");
   const [userInitials, setUserInitials] = useState("S");
   const [userEmail, setUserEmail] = useState("");
-  const [isAdmin, setIsAdmin] = useState(false);
-  const [siteConfig, setSiteConfig] = useState<SiteConfig | null>(null);
+  const [isAdmin, setIsAdmin] = useState(cachedIsAdminMem);
+  const [siteConfig, setSiteConfig] = useState<SiteConfig | null>(
+    cachedSiteConfigMem,
+  );
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [quotaModalOpen, setQuotaModalOpen] = useState(false);
+
+  const quotaTrapRef = useFocusTrap(Boolean(quotaModalOpen && quotaBadge));
+  const drawerTrapRef = useFocusTrap(drawerOpen);
+  const logoutTrapRef = useFocusTrap(confirmLogout);
 
   const withQuery = useCallback(
     (href: string) => {
@@ -258,7 +269,7 @@ export function AppShell({
     [querySuffix],
   );
 
-  // Auth gate + background confirm drain + site config + admin probe
+  // Auth gate + one-time background confirm drain + cached site config & admin probe
   useEffect(() => {
     const demo = isDemoMode();
     setDemoActive(demo);
@@ -272,6 +283,8 @@ export function AppShell({
 
     const tok = getToken();
     if (!tok && !demo) {
+      sessionBootstrapped = false;
+      cachedIsAdminMem = false;
       router.replace("/login");
       return;
     }
@@ -283,27 +296,38 @@ export function AppShell({
 
     const claims = jwtPayload(tok);
     if (isAdminRole(claims?.role as string | undefined)) {
+      cachedIsAdminMem = true;
       setIsAdmin(true);
     }
+    sessionBootstrapped = true;
     setAuthReady(true);
 
-    // Drain any interrupted download confirmations from previous page loads
-    void flushConfirms();
+    // Drain any interrupted download confirmations once per app boot
+    if (!confirmsFlushedOnce) {
+      confirmsFlushedOnce = true;
+      void flushConfirms();
+    }
 
-    // Site-wide announcement / maintenance banner
+    // Site-wide announcement / maintenance banner (sessionStorage TTL cached)
     fetchSiteConfig()
       .then((cfg) => {
-        if (cfg) setSiteConfig(cfg);
+        if (cfg) {
+          cachedSiteConfigMem = cfg;
+          setSiteConfig(cfg);
+        }
       })
       .catch(() => {});
 
-    // Verify admin capability via `/admin/whoami`
+    // Verify admin capability via `/admin/whoami` (sessionStorage + inflight deduped)
     fetchAdminWhoami()
       .then((who) => {
-        if (isAdminRole(who?.role)) setIsAdmin(true);
+        if (isAdminRole(who?.role)) {
+          cachedIsAdminMem = true;
+          setIsAdmin(true);
+        }
       })
       .catch(() => {});
-  }, [router, pathname]);
+  }, [router]);
 
   useEffect(() => {
     if (!drawerOpen && !confirmLogout && !quotaModalOpen) return;
@@ -319,6 +343,10 @@ export function AppShell({
   }, [drawerOpen, confirmLogout, quotaModalOpen]);
 
   function handleLogoutConfirmed() {
+    sessionBootstrapped = false;
+    cachedIsAdminMem = false;
+    cachedSiteConfigMem = null;
+    confirmsFlushedOnce = false;
     signOut();
     setConfirmLogout(false);
     setDrawerOpen(false);
@@ -467,10 +495,13 @@ export function AppShell({
             <img
               src="/hero.webp"
               alt="STUDYMW library shelves"
+              width={1200}
+              height={480}
+              fetchPriority="high"
               decoding="async"
               className="absolute inset-0 h-full w-full object-cover object-center"
             />
-            <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/80 via-black/35 to-black/35" />
+            <div className="pointer-events-none absolute inset-0 bg-linear-to-t from-black/85 via-black/48 to-black/38" />
 
             <div className="relative z-10 flex h-full flex-col justify-between px-5 pt-4 pb-10 sm:px-7 sm:pt-5 sm:pb-11">
               {/* Top utility bar */}
@@ -657,6 +688,8 @@ export function AppShell({
               onClick={() => setQuotaModalOpen(false)}
             />
             <motion.div
+              ref={quotaTrapRef}
+              tabIndex={-1}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 12 }}
@@ -711,6 +744,8 @@ export function AppShell({
               onClick={() => setDrawerOpen(false)}
             />
             <motion.div
+              ref={drawerTrapRef}
+              tabIndex={-1}
               initial={{ x: "-100%" }}
               animate={{ x: 0 }}
               exit={{ x: "-100%" }}
@@ -844,6 +879,8 @@ export function AppShell({
               onClick={() => setConfirmLogout(false)}
             />
             <motion.div
+              ref={logoutTrapRef}
+              tabIndex={-1}
               initial={{ opacity: 0, y: 20 }}
               animate={{ opacity: 1, y: 0 }}
               exit={{ opacity: 0, y: 12 }}

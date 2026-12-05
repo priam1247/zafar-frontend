@@ -5,9 +5,9 @@ export function cn(
   return parts.filter(Boolean).join(" ");
 }
 
-/** Format byte size for document cards ("842 KB", "8.4 MB"). */
+/** Format byte size for document cards ("842 KB", "8.4 MB"), or "" if unknown. */
 export function formatSize(bytes?: number | null): string {
-  if (!bytes || bytes <= 0) return "PDF";
+  if (!bytes || bytes <= 0) return "";
   const mb = bytes / (1024 * 1024);
   return mb < 0.1 ? `${Math.ceil(bytes / 1024)} KB` : `${mb.toFixed(1)} MB`;
 }

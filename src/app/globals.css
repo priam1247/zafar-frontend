@@ -21,6 +21,10 @@
   --color-line: #e2e2df;
 }
 
+:root {
+  --tabbar-height: 4.75rem;
+}
+
 /* Short phones (e.g. 360x640): keep the Sign Up sheet compact. */
 @custom-variant short-screen (@media (max-height: 700px));
 
@@ -87,6 +91,16 @@ summary:focus-visible {
 }
 .no-scrollbar::-webkit-scrollbar {
   display: none;
+}
+
+/* Custom chevron for <select> elements so arrows stay crisp across Windows/Android/macOS */
+select.select-clean {
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%2316607A' stroke-width='2.2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 9l6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.7rem center;
+  background-size: 0.95rem 0.95rem;
+  padding-right: 2.1rem;
 }
 
 /* Responsive stacked admin tables on narrow handsets (<720px) */

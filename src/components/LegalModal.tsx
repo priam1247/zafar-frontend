@@ -2,6 +2,7 @@
 
 import { useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 
 export type LegalDocKind = "terms" | "privacy" | null;
 
@@ -12,6 +13,8 @@ export function LegalModal({
   open: LegalDocKind;
   onClose: () => void;
 }) {
+  const trapRef = useFocusTrap(Boolean(open));
+
   useEffect(() => {
     if (!open) return;
     function onKey(e: KeyboardEvent) {
@@ -39,19 +42,26 @@ export function LegalModal({
             onClick={onClose}
           />
           <motion.div
+            ref={trapRef}
+            tabIndex={-1}
             initial={{ opacity: 0, y: 24 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: 16 }}
             transition={{ duration: 0.2, ease: "easeOut" }}
-            className="relative z-10 flex max-h-[82dvh] w-full max-w-[430px] flex-col rounded-t-[28px] bg-white p-6 shadow-2xl sm:rounded-[28px]"
+            className="relative z-10 flex max-h-[84dvh] w-full max-w-[450px] flex-col rounded-t-[28px] bg-white p-6 shadow-2xl sm:rounded-[28px]"
           >
             <div className="flex items-center justify-between gap-3 border-b border-neutral-100 pb-3.5">
-              <h2
-                id="legalModalTitle"
-                className="text-base font-bold text-neutral-900"
-              >
-                {open === "terms" ? "Terms of Service" : "Privacy Policy"}
-              </h2>
+              <div>
+                <h2
+                  id="legalModalTitle"
+                  className="text-base font-bold text-neutral-900"
+                >
+                  {open === "terms" ? "Terms of Service" : "Privacy Policy"}
+                </h2>
+                <p className="text-[11px] text-neutral-400">
+                  Effective date: 5 December 2026
+                </p>
+              </div>
               <button
                 type="button"
                 onClick={onClose}
@@ -67,55 +77,96 @@ export function LegalModal({
                 <>
                   <p>
                     <strong className="text-neutral-900">
-                      1. Educational use.
+                      1. Educational Purpose &amp; Eligibility.
                     </strong>{" "}
-                    STUDYMW provides free access to MSCE, JCE, and PSLC past
-                    papers, marking keys, textbooks, and summary notes for
-                    personal study and classroom preparation in Malawi.
+                    STUDYMW provides free educational access to Malawian MSCE,
+                    JCE, and PSLCE past examination papers, marking keys,
+                    textbooks, and revision notes strictly for personal study,
+                    teaching, and classroom preparation.
                   </p>
                   <p>
                     <strong className="text-neutral-900">
-                      2. Fair daily allowances.
+                      2. Fair Daily Allowances &amp; Acceptable Use.
                     </strong>{" "}
-                    To keep STUDYMW free and fast for every learner, each
-                    account has a daily download allowance per section that
-                    resets automatically at 02:00 Malawi time (00:00 UTC).
-                    Automated scraping or sharing automated download scripts is
-                    not permitted.
+                    To keep bandwidth and hosting free for every learner, each
+                    verified account receives a daily download allowance per
+                    library shelf, resetting automatically at 02:00 Malawi time
+                    (00:00 UTC). Automated scraping, bulk mirroring, account
+                    reselling, or redistributing STUDYMW files for commercial
+                    sale is prohibited.
                   </p>
                   <p>
                     <strong className="text-neutral-900">
-                      3. Account responsibility.
+                      3. Intellectual Property.
                     </strong>{" "}
-                    Keep your password and verification codes private. Accounts
-                    abusing the service may be suspended by an administrator.
+                    Examination papers and marking schemes remain the property
+                    of their respective examining bodies (including MANEB) and
+                    authors, shared here for non-commercial educational revision.
+                  </p>
+                  <p>
+                    <strong className="text-neutral-900">
+                      4. Account Security &amp; Enforcement.
+                    </strong>{" "}
+                    You are responsible for safeguarding your login credentials
+                    and verification codes. Administrators may suspend or
+                    remove accounts that attempt to bypass fair-use limits,
+                    abuse request queues, or disrupt the service.
+                  </p>
+                  <p>
+                    <strong className="text-neutral-900">
+                      5. Service Availability.
+                    </strong>{" "}
+                    STUDYMW is provided free of charge on an &ldquo;as
+                    is&rdquo; basis without warranties of uninterrupted uptime.
                   </p>
                 </>
               ) : (
                 <>
                   <p>
                     <strong className="text-neutral-900">
-                      1. What we store.
+                      1. Information We Collect.
                     </strong>{" "}
-                    STUDYMW stores your email address, display name/username,
-                    encrypted password hash (when signing up with email), and
-                    daily download counts needed to enforce fair-use limits.
+                    When you create or use a STUDYMW account, we collect your
+                    Gmail address, chosen username or Google profile name, an
+                    encrypted password hash (for email accounts), and minimal
+                    operational logs (timestamped download counts per section
+                    and missing-paper requests you submit).
                   </p>
                   <p>
                     <strong className="text-neutral-900">
-                      2. Stored on your phone.
+                      2. How We Use Your Data.
                     </strong>{" "}
-                    Your sign-in token and the list of files you downloaded on
-                    this device stay in your browser storage so cards can show
-                    &ldquo;Downloaded&rdquo;. You can clear local history at any
-                    time in Settings.
+                    Your email is used solely to send verification and
+                    password-reset codes and identify your account. Download
+                    records are used exclusively to calculate your daily
+                    fair-use allowance and aggregate library usage statistics.
                   </p>
                   <p>
                     <strong className="text-neutral-900">
-                      3. No selling of data.
+                      3. Browser Storage on Your Device.
                     </strong>{" "}
-                    STUDYMW never sells student information or shares your
-                    email address with advertisers.
+                    STUDYMW stores your authentication token and a local list of
+                    files downloaded on your device (scoped to your account) so
+                    cards can display &ldquo;Downloaded&rdquo;. We do not use
+                    advertising trackers or third-party analytics cookies. You
+                    can clear local download history at any time in Settings.
+                  </p>
+                  <p>
+                    <strong className="text-neutral-900">
+                      4. Infrastructure &amp; Third Parties.
+                    </strong>{" "}
+                    STUDYMW never sells or rents student data. Requests are
+                    processed by Cloudflare (edge delivery), Koyeb (API
+                    hosting), and Google Identity Services (only when you choose
+                    Continue with Google).
+                  </p>
+                  <p>
+                    <strong className="text-neutral-900">
+                      5. Data Retention &amp; Deletion.
+                    </strong>{" "}
+                    Account records remain active while you use STUDYMW. You may
+                    request permanent account deletion through the Help &amp;
+                    Support page at any time.
                   </p>
                 </>
               )}

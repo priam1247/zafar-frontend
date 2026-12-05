@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
 import { AppShell } from "./AppShell";
 import { useToast } from "./ToastProvider";
 import {
@@ -20,6 +21,7 @@ import {
   readQuotaBucket,
   signOut,
 } from "@/lib/api";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 import { cn, formatWhen } from "@/lib/utils";
 
 const BUCKET_META: Array<{
@@ -67,6 +69,16 @@ export function SettingsScreen() {
   const [quotaLoading, setQuotaLoading] = useState(true);
   const [recent, setRecent] = useState<RecentDownload[]>([]);
   const [confirmSignOut, setConfirmSignOut] = useState(false);
+  const signOutTrapRef = useFocusTrap(confirmSignOut);
+
+  useEffect(() => {
+    if (!confirmSignOut) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape") setConfirmSignOut(false);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirmSignOut]);
 
   useEffect(() => {
     const me = getMe();
@@ -167,32 +179,13 @@ export function SettingsScreen() {
               remaining daily download allowance stays safely tracked on the
               server.
             </p>
-            {!confirmSignOut ? (
-              <button
-                type="button"
-                onClick={() => setConfirmSignOut(true)}
-                className="mt-3.5 rounded-full border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-50"
-              >
-                Log out of STUDYMW
-              </button>
-            ) : (
-              <div className="mt-3.5 flex items-center gap-2">
-                <button
-                  type="button"
-                  onClick={handleSignOut}
-                  className="rounded-full bg-red-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-700"
-                >
-                  Confirm log out
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setConfirmSignOut(false)}
-                  className="rounded-full border border-line bg-white px-4 py-2 text-xs font-semibold text-neutral-700"
-                >
-                  Cancel
-                </button>
-              </div>
-            )}
+            <button
+              type="button"
+              onClick={() => setConfirmSignOut(true)}
+              className="mt-3.5 rounded-full border border-red-200 bg-white px-4 py-2 text-xs font-semibold text-red-700 transition hover:bg-red-50"
+            >
+              Log out of STUDYMW
+            </button>
           </div>
         </section>
 
@@ -315,7 +308,10 @@ export function SettingsScreen() {
                     className="flex items-center justify-between gap-3 px-4 py-3"
                   >
                     <div className="min-w-0">
-                      <p className="truncate text-xs font-semibold text-neutral-900">
+                      <p
+                        title={item.name.replace(/\.pdf$/i, "")}
+                        className="truncate text-xs font-semibold text-neutral-900"
+                      >
                         {item.name.replace(/\.pdf$/i, "")}
                       </p>
                       <p className="mt-0.5 text-[11px] text-neutral-500">
@@ -333,6 +329,64 @@ export function SettingsScreen() {
           </div>
         </section>
       </div>
+
+      {/* Consistent Logout Confirmation Sheet */}
+      <AnimatePresence>
+        {confirmSignOut && (
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="settingsLogoutTitle"
+          >
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="fixed inset-0 bg-black/45 backdrop-blur-[2px]"
+              onClick={() => setConfirmSignOut(false)}
+            />
+            <motion.div
+              ref={signOutTrapRef}
+              tabIndex={-1}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+              className="relative z-10 w-full max-w-[390px] rounded-t-[28px] bg-white p-6 shadow-2xl sm:rounded-[28px]"
+            >
+              <h2
+                id="settingsLogoutTitle"
+                className="text-lg font-bold text-neutral-900"
+              >
+                Log out of STUDYMW?
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-neutral-600">
+                You can sign back in any time with your email or Google account.
+                Your remaining daily download allowance stays saved on the
+                server.
+              </p>
+              <div className="mt-5 flex gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirmSignOut(false)}
+                  className="flex-1 rounded-full border border-line bg-field py-3 text-sm font-semibold text-neutral-800 transition hover:bg-neutral-200/70"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  onClick={handleSignOut}
+                  className="flex-1 rounded-full bg-red-600 py-3 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 active:scale-[0.99]"
+                >
+                  Log out
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </AppShell>
   );
 }

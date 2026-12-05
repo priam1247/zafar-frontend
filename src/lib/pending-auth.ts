@@ -6,6 +6,8 @@
 
 const EMAIL_KEY = "studymw.pendingEmail";
 const USERNAME_KEY = "studymw.pendingUsername";
+// Legacy vanilla-app key kept as read-only fallback until 2027-06-01
+const LEGACY_EMAIL_KEY = "zafar_pending_email";
 
 export function setPendingAuth({
   email,
@@ -36,7 +38,7 @@ export function getPendingEmail(): string {
   try {
     return (
       window.sessionStorage.getItem(EMAIL_KEY) ||
-      window.sessionStorage.getItem("zafar_pending_email") ||
+      window.sessionStorage.getItem(LEGACY_EMAIL_KEY) ||
       ""
     );
   } catch {
@@ -58,7 +60,7 @@ export function clearPendingAuth() {
   try {
     window.sessionStorage.removeItem(EMAIL_KEY);
     window.sessionStorage.removeItem(USERNAME_KEY);
-    window.sessionStorage.removeItem("zafar_pending_email");
+    window.sessionStorage.removeItem(LEGACY_EMAIL_KEY);
   } catch {
     // ignore
   }

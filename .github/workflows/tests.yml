@@ -1,11 +1,13 @@
 name: tests
 
-# The app has no build step, so the only thing a push can break silently is
-# behaviour — and it has. These tests are the checks that were run by hand
-# after every round; now they run on their own.
 on:
   push:
+    branches:
+      - main
   pull_request:
+
+permissions:
+  contents: read
 
 jobs:
   app:
@@ -14,9 +16,51 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version-file: ".nvmrc"
           cache: npm
       - run: npm ci
       - run: npm run typecheck
-      - run: npm run build:next
+      - name: Verify committed ./web export matches current source semantics
+        run: |
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const stripBuildIds = (html) =>
+              html
+                .replace(/\/_next\/static\/[^"'\''\s>\\]+/g, "/_next/static/HASH")
+                .replace(/\\"b\\":\\"[^\\"]+\\"/g, "\\\"b\\\":\\\"BUILD_ID\\\"")
+                .replace(/"b":"[^"]+"/g, "\"b\":\"BUILD_ID\"");
+            const routes = [
+              "index.html","404.html","login.html","signup.html","verify.html",
+              "forgot-password.html","books.html","dashboard.html","notes.html",
+              "marking-keys.html","settings.html","help.html","admin.html"
+            ];
+            fs.mkdirSync("/tmp/committed-web", { recursive: true });
+            for (const r of routes) {
+              fs.writeFileSync(
+                path.join("/tmp/committed-web", r),
+                stripBuildIds(fs.readFileSync(path.join("web", r), "utf8")),
+              );
+            }
+          '
+          npm run build:next
+          npm run build
+          node -e '
+            const fs = require("fs");
+            const path = require("path");
+            const stripBuildIds = (html) =>
+              html
+                .replace(/\/_next\/static\/[^"'\''\s>\\]+/g, "/_next/static/HASH")
+                .replace(/\\"b\\":\\"[^\\"]+\\"/g, "\\\"b\\\":\\\"BUILD_ID\\\"")
+                .replace(/"b":"[^"]+"/g, "\"b\":\"BUILD_ID\"");
+            for (const r of fs.readdirSync("/tmp/committed-web")) {
+              const expected = fs.readFileSync(path.join("/tmp/committed-web", r), "utf8");
+              const actual = stripBuildIds(fs.readFileSync(path.join("web", r), "utf8"));
+              if (expected !== actual) {
+                console.error(`Stale ./web/${r}: run "npm run build:next" and commit ./web!`);
+                process.exit(1);
+              }
+            }
+            console.log("Freshness check passed: committed ./web matches freshly built source.");
+          '
       - run: npm test

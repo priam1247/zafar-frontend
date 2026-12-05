@@ -9,7 +9,7 @@ const require = createRequire(import.meta.url);
 const { createStaticServer } = require("../server.js");
 
 const ROOT = path.resolve(import.meta.dirname, "..");
-const OUT = path.join(ROOT, "web");
+const WEB = path.join(ROOT, "web");
 const SRC = path.join(ROOT, "src");
 const AUTH_REF = path.join(ROOT, "studymw-auth-next");
 
@@ -72,10 +72,10 @@ test("reference folder studymw-auth-next remains intact and untouched", () => {
   }
 });
 
-test("Next.js static export generates all routes and Cloudflare files in out/", () => {
+test("Next.js static export generates all routes and Cloudflare files in web/", () => {
   assert.ok(
-    fs.existsSync(OUT),
-    "out/ directory must exist (run `npm run build` first)",
+    fs.existsSync(WEB),
+    "web/ directory must exist (run `npm run build:next` first)",
   );
 
   const requiredRoutes = [
@@ -95,10 +95,14 @@ test("Next.js static export generates all routes and Cloudflare files in out/", 
   ];
 
   for (const routeFile of requiredRoutes) {
-    const full = path.join(OUT, routeFile);
-    assert.ok(fs.existsSync(full), `Missing static route file out/${routeFile}`);
+    const full = path.join(WEB, routeFile);
+    assert.ok(fs.existsSync(full), `Missing static route file web/${routeFile}`);
     const html = fs.readFileSync(full, "utf8");
     assert.ok(html.includes("STUDYMW"), `${routeFile} should include STUDYMW`);
+    assert.ok(
+      !html.includes("__next_error__"),
+      `web/${routeFile} must render real HTML, never a __next_error__ shell`,
+    );
   }
 
   for (const cfAsset of [
@@ -110,14 +114,24 @@ test("Next.js static export generates all routes and Cloudflare files in out/", 
     "hero.webp",
   ]) {
     assert.ok(
-      fs.existsSync(path.join(OUT, cfAsset)),
-      `Missing Cloudflare static asset out/${cfAsset}`,
+      fs.existsSync(path.join(WEB, cfAsset)),
+      `Missing Cloudflare static asset web/${cfAsset}`,
     );
   }
 });
 
-test("Auth pages (Login, Sign Up, Verify Email) match studymw-auth-next structure & copy", () => {
-  const loginHtml = fs.readFileSync(path.join(OUT, "login.html"), "utf8");
+test("Domain root (/) and Auth pages (Login, Sign Up, Verify Email) render real HTML", () => {
+  const rootHtml = fs.readFileSync(path.join(WEB, "index.html"), "utf8");
+  assert.ok(
+    !rootHtml.includes("__next_error__"),
+    "web/index.html must not be a Next.js redirect error shell",
+  );
+  assert.ok(
+    rootHtml.includes("Login") && rootHtml.includes("Continue with Google"),
+    "web/index.html renders the Login landing screen directly",
+  );
+
+  const loginHtml = fs.readFileSync(path.join(WEB, "login.html"), "utf8");
   assert.ok(loginHtml.includes("Login"), "login.html renders Login header");
   assert.ok(
     loginHtml.includes("Continue with Google"),
@@ -131,13 +145,12 @@ test("Auth pages (Login, Sign Up, Verify Email) match studymw-auth-next structur
     loginHtml.includes("Free, every day."),
     "login.html renders STUDYMW footer promise",
   );
-  // Must NOT contain the preview-only screen switcher from studymw-auth-next
   assert.ok(
     !loginHtml.includes("Preview screen"),
     "production login.html must not render the preview-only screen switcher",
   );
 
-  const signupHtml = fs.readFileSync(path.join(OUT, "signup.html"), "utf8");
+  const signupHtml = fs.readFileSync(path.join(WEB, "signup.html"), "utf8");
   assert.ok(signupHtml.includes("Sign Up"), "signup.html renders Sign Up header");
   assert.ok(
     signupHtml.includes("Username"),
@@ -149,7 +162,7 @@ test("Auth pages (Login, Sign Up, Verify Email) match studymw-auth-next structur
     "signup.html renders Terms & Privacy triggers",
   );
 
-  const verifyHtml = fs.readFileSync(path.join(OUT, "verify.html"), "utf8");
+  const verifyHtml = fs.readFileSync(path.join(WEB, "verify.html"), "utf8");
   assert.ok(
     verifyHtml.includes("Verify Email"),
     "verify.html renders Verify Email header",
@@ -164,8 +177,8 @@ test("Auth pages (Login, Sign Up, Verify Email) match studymw-auth-next structur
   );
 });
 
-test("Security: zero Google client secrets (GOCSPX-) or private keys in src/ or out/", () => {
-  const filesToScan = [...walkFiles(SRC), ...walkFiles(OUT)].filter((f) =>
+test("Security: zero Google client secrets (GOCSPX-) or private keys in src/ or web/", () => {
+  const filesToScan = [...walkFiles(SRC), ...walkFiles(WEB)].filter((f) =>
     /\.(ts|tsx|js|mjs|html|css|json|txt)$/i.test(f),
   );
   assert.ok(filesToScan.length > 10, "Should scan source and output files");
@@ -197,8 +210,8 @@ test("Security: zero Google client secrets (GOCSPX-) or private keys in src/ or 
   );
 });
 
-test("Cloudflare _headers and _redirects are valid and safe for Rocket Loader / caching", () => {
-  const headersText = fs.readFileSync(path.join(OUT, "_headers"), "utf8");
+test("Cloudflare _headers, _redirects, and theme colors are valid and unified", () => {
+  const headersText = fs.readFileSync(path.join(WEB, "_headers"), "utf8");
   assert.ok(
     headersText.includes("/_next/static/*") &&
       headersText.includes("immutable"),
@@ -209,7 +222,7 @@ test("Cloudflare _headers and _redirects are valid and safe for Rocket Loader / 
     "_headers blocks indexing on /admin",
   );
 
-  const redirectsText = fs.readFileSync(path.join(OUT, "_redirects"), "utf8");
+  const redirectsText = fs.readFileSync(path.join(WEB, "_redirects"), "utf8");
   for (const rule of [
     "/login.html",
     "/register.html",
@@ -226,9 +239,25 @@ test("Cloudflare _headers and _redirects are valid and safe for Rocket Loader / 
       `_redirects preserves backward-compatible redirect for ${rule}`,
     );
   }
+
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(WEB, "manifest.webmanifest"), "utf8"),
+  );
+  const loginHtml = fs.readFileSync(path.join(WEB, "login.html"), "utf8");
+  assert.equal(manifest.theme_color, "#135166");
+  assert.ok(
+    loginHtml.includes('name="theme-color" content="#135166"'),
+    "HTML meta theme-color matches manifest theme_color (#135166)",
+  );
 });
 
-test("Static preview server serves clean paths and 301-redirects legacy .html URLs", async () => {
+test("Static preview server serves /, clean paths, and 301-redirects legacy .html URLs", async () => {
+  const rootRes = await fetch(`${baseUrl}/`, { redirect: "manual" });
+  assert.equal(rootRes.status, 200);
+  const rootHtml = await rootRes.text();
+  assert.ok(!rootHtml.includes("__next_error__"));
+  assert.ok(rootHtml.includes("Continue with Google"));
+
   const cleanRes = await fetch(`${baseUrl}/login`, { redirect: "manual" });
   assert.equal(cleanRes.status, 200);
   const cleanHtml = await cleanRes.text();
@@ -252,27 +281,37 @@ test("Static preview server serves clean paths and 301-redirects legacy .html UR
   assert.equal(missingRes.status, 404);
 });
 
-test("Koyeb contract safeguards exist in client API layer", () => {
+test("Koyeb contract & audit quality safeguards hold in source", () => {
   const apiSource = fs.readFileSync(path.join(SRC, "lib/api.ts"), "utf8");
 
-  // ?api= override restricted strictly to localhost / 127.0.0.1 / ::1
   assert.ok(
     apiSource.includes('host === "localhost"') &&
       apiSource.includes('host === "127.0.0.1"'),
     "?api= override must only be honoured on local hosts",
   );
 
-  // Per-account storage scoping for recent downloads and pending confirms
   assert.ok(
     apiSource.includes("zafar_recent_downloads") &&
       apiSource.includes("zafar_pending_confirms"),
     "Uses per-user localStorage keys for downloads and confirm queue",
   );
 
-  // Legacy /sw.js service worker retirement
   assert.ok(
-    apiSource.includes('/sw.js') && apiSource.includes("unregister"),
+    apiSource.includes("/sw.js") && apiSource.includes("unregister"),
     "Retires any legacy /sw.js service worker cleanly",
+  );
+
+  // adminRequest rejects missing token instead of sending empty Bearer header
+  assert.ok(
+    apiSource.includes('throw new ApiError("Authentication required", { status: 401 })'),
+    "adminRequest guards against empty bearer token",
+  );
+
+  // formatSize returns "" on 0/unknown bytes so cards never print "PDF · PDF"
+  const utilsSource = fs.readFileSync(path.join(SRC, "lib/utils.ts"), "utf8");
+  assert.ok(
+    utilsSource.includes('if (!bytes || bytes <= 0) return "";'),
+    "formatSize returns empty string on missing/zero bytes",
   );
 
   // ShelfScreen passes ?section= on /drive/download/{id} and calls confirmDownload
@@ -289,5 +328,23 @@ test("Koyeb contract safeguards exist in client API layer", () => {
     shelfSource.includes("queueConfirm") &&
       shelfSource.includes("confirmDownload"),
     "ShelfScreen queues and confirms completed downloads via /drive/confirm/{id}",
+  );
+  assert.ok(
+    !shelfSource.includes("void dropConfirm"),
+    "Dead dropConfirm import removed from ShelfScreen",
+  );
+
+  // AdminScreen has debounced user search and custom confirmation dialog (no window.confirm)
+  const adminSource = fs.readFileSync(
+    path.join(SRC, "components/AdminScreen.tsx"),
+    "utf8",
+  );
+  assert.ok(
+    adminSource.includes("userSearchInput") && adminSource.includes("300"),
+    "AdminScreen debounces user search input",
+  );
+  assert.ok(
+    !adminSource.includes("window.confirm"),
+    "AdminScreen uses custom confirmation sheet instead of window.confirm",
   );
 });

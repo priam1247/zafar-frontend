@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { AnimatePresence, motion } from "motion/react";
 import { AppShell } from "./AppShell";
 import { useToast } from "./ToastProvider";
 import {
@@ -14,6 +15,7 @@ import {
   getToken,
   safeMessage,
 } from "@/lib/api";
+import { useFocusTrap } from "@/lib/use-focus-trap";
 import {
   cn,
   formatAdminBytes,
@@ -186,8 +188,41 @@ export function AdminScreen() {
 
   const [users, setUsers] = useState<AdminUserRow[]>([]);
   const [usersTotal, setUsersTotal] = useState<number | null>(null);
+  const [userSearchInput, setUserSearchInput] = useState("");
   const [userQuery, setUserQuery] = useState("");
   const [userOffset, setUserOffset] = useState(0);
+
+  type ConfirmActionState =
+    | { kind: "role"; user: AdminUserRow; nextRole: AdminRole | "" }
+    | { kind: "suspend"; user: AdminUserRow; nextSuspended: boolean }
+    | { kind: "reset"; user: AdminUserRow }
+    | { kind: "delete"; user: AdminUserRow }
+    | null;
+
+  const [confirmAction, setConfirmAction] = useState<ConfirmActionState>(null);
+  const [confirmBusy, setConfirmBusy] = useState(false);
+  const confirmTrapRef = useFocusTrap(Boolean(confirmAction));
+
+  // 300 ms debounce on user search so typing doesn't fire a request per keystroke
+  useEffect(() => {
+    const id = setTimeout(() => {
+      const next = userSearchInput.trim();
+      setUserQuery((prev) => {
+        if (prev !== next) setUserOffset(0);
+        return next;
+      });
+    }, 300);
+    return () => clearTimeout(id);
+  }, [userSearchInput]);
+
+  useEffect(() => {
+    if (!confirmAction) return;
+    function onKey(e: KeyboardEvent) {
+      if (e.key === "Escape" && !confirmBusy) setConfirmAction(null);
+    }
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [confirmAction, confirmBusy]);
 
   const [openRequests, setOpenRequests] = useState<AdminRequestRow[]>([]);
   const [openReports, setOpenReports] = useState<AdminReportRow[]>([]);
@@ -325,76 +360,53 @@ export function AdminScreen() {
     void loadPanel(activeTab);
   }, [gateState, activeTab, loadPanel]);
 
-  async function handleRoleChange(
-    user: AdminUserRow,
-    nextRole: AdminRole | "",
-  ) {
+  async function executeConfirmedAction() {
+    if (!confirmAction || confirmBusy) return;
+    setConfirmBusy(true);
     try {
-      await adminRequest(
-        `/admin/users/${encodeURIComponent(String(user.id))}`,
-        {
-          method: "PATCH",
-          body: { role: nextRole === "" ? null : nextRole },
-        },
-      );
-      showToast(
-        `${user.email} is now ${nextRole ? ROLE_NAMES[nextRole] : "a student"}.`,
-      );
+      if (confirmAction.kind === "role") {
+        const { user, nextRole } = confirmAction;
+        await adminRequest(
+          `/admin/users/${encodeURIComponent(String(user.id))}`,
+          {
+            method: "PATCH",
+            body: { role: nextRole === "" ? null : nextRole },
+          },
+        );
+        showToast(
+          `${user.email} is now ${nextRole ? ROLE_NAMES[nextRole] : "a student"}.`,
+        );
+      } else if (confirmAction.kind === "suspend") {
+        const { user, nextSuspended } = confirmAction;
+        await adminRequest(
+          `/admin/users/${encodeURIComponent(String(user.id))}/suspend`,
+          {
+            method: "POST",
+            body: { suspended: nextSuspended },
+          },
+        );
+        showToast(nextSuspended ? "Account suspended." : "Account restored.");
+      } else if (confirmAction.kind === "reset") {
+        const { user } = confirmAction;
+        await adminRequest(
+          `/admin/users/${encodeURIComponent(String(user.id))}/reset-password`,
+          { method: "POST", body: {} },
+        );
+        showToast(`Reset code sent to ${user.email}.`);
+      } else if (confirmAction.kind === "delete") {
+        const { user } = confirmAction;
+        await adminRequest(
+          `/admin/users/${encodeURIComponent(String(user.id))}`,
+          { method: "DELETE" },
+        );
+        showToast("Account deleted.");
+      }
+      setConfirmAction(null);
       void loadPanel("users");
     } catch (err) {
       showToast(describeAdminError(err));
-    }
-  }
-
-  async function handleSuspendToggle(user: AdminUserRow) {
-    const currentlySuspended = Boolean(
-      user.suspended || user.is_active === false,
-    );
-    try {
-      await adminRequest(
-        `/admin/users/${encodeURIComponent(String(user.id))}/suspend`,
-        {
-          method: "POST",
-          body: { suspended: !currentlySuspended },
-        },
-      );
-      showToast(
-        !currentlySuspended ? "Account suspended." : "Account restored.",
-      );
-      void loadPanel("users");
-    } catch (err) {
-      showToast(describeAdminError(err));
-    }
-  }
-
-  async function handleSendPasswordReset(user: AdminUserRow) {
-    try {
-      await adminRequest(
-        `/admin/users/${encodeURIComponent(String(user.id))}/reset-password`,
-        { method: "POST", body: {} },
-      );
-      showToast(`Reset code sent to ${user.email}.`);
-    } catch (err) {
-      showToast(describeAdminError(err));
-    }
-  }
-
-  async function handleDeleteUser(user: AdminUserRow) {
-    if (
-      typeof window !== "undefined" &&
-      !window.confirm(`Delete ${user.email}? This cannot be undone.`)
-    ) {
-      return;
-    }
-    try {
-      await adminRequest(
-        `/admin/users/${encodeURIComponent(String(user.id))}`,
-        { method: "DELETE" },
-      );
-      showToast("Account deleted.");
-      void loadPanel("users");
-    } catch (err) {
-      showToast(describeAdminError(err));
+    } finally {
+      setConfirmBusy(false);
     }
   }
 
@@ -464,7 +476,15 @@ export function AdminScreen() {
         { method: "POST", body: {} },
       );
       if (r.data?.url) {
-        window.location.href = r.data.url;
+        const a = document.createElement("a");
+        a.href = r.data.url;
+        a.download = `studymw-${kind}-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.rel = "noopener noreferrer";
+        a.target = "_blank";
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        showToast(`Started ${kind} CSV download.`);
       } else {
         showToast("The API did not return an export link.");
       }
@@ -735,19 +755,17 @@ export function AdminScreen() {
               <div className="flex flex-col gap-2.5 sm:flex-row">
                 <input
                   type="search"
-                  value={userQuery}
-                  onChange={(e) => {
-                    setUserQuery(e.target.value);
-                    setUserOffset(0);
-                  }}
+                  value={userSearchInput}
+                  onChange={(e) => setUserSearchInput(e.target.value)}
                   placeholder="Search accounts by email or name…"
                   aria-label="Search accounts"
                   className="h-11 flex-1 rounded-xl border border-line bg-field px-4 text-[16px] text-neutral-900 focus:border-brand-700 focus:bg-white focus:outline-none sm:text-sm"
                 />
-                {userQuery && (
+                {userSearchInput && (
                   <button
                     type="button"
                     onClick={() => {
+                      setUserSearchInput("");
                       setUserQuery("");
                       setUserOffset(0);
                     }}
@@ -771,7 +789,7 @@ export function AdminScreen() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
-                    {panelLoading ? (
+                    {panelLoading && users.length === 0 ? (
                       <tr className="empty-row">
                         <td
                           colSpan={6}
@@ -812,13 +830,19 @@ export function AdminScreen() {
                               <select
                                 aria-label={`Role for ${u.email}`}
                                 value={u.role || ""}
-                                onChange={(e) =>
-                                  void handleRoleChange(
-                                    u,
-                                    e.target.value as AdminRole | "",
-                                  )
-                                }
-                                className="h-8 rounded-lg border border-line bg-field px-2 text-xs font-semibold text-neutral-800"
+                                onChange={(e) => {
+                                  const nextRole = e.target.value as
+                                    | AdminRole
+                                    | "";
+                                  if (nextRole !== (u.role || "")) {
+                                    setConfirmAction({
+                                      kind: "role",
+                                      user: u,
+                                      nextRole,
+                                    });
+                                  }
+                                }}
+                                className="select-clean h-8 rounded-lg border border-line bg-field pl-2.5 text-xs font-semibold text-neutral-800"
                               >
                                 <option value="">Student</option>
                                 <option value="viewer">Viewer</option>
@@ -856,7 +880,13 @@ export function AdminScreen() {
                               <div className="flex flex-wrap justify-end gap-1.5">
                                 <button
                                   type="button"
-                                  onClick={() => void handleSuspendToggle(u)}
+                                  onClick={() =>
+                                    setConfirmAction({
+                                      kind: "suspend",
+                                      user: u,
+                                      nextSuspended: !suspended,
+                                    })
+                                  }
                                   className="rounded-full border border-line bg-field px-2.5 py-1 text-[11px] font-semibold text-neutral-800 hover:bg-white"
                                 >
                                   {suspended ? "Restore" : "Suspend"}
@@ -864,7 +894,10 @@ export function AdminScreen() {
                                 <button
                                   type="button"
                                   onClick={() =>
-                                    void handleSendPasswordReset(u)
+                                    setConfirmAction({
+                                      kind: "reset",
+                                      user: u,
+                                    })
                                   }
                                   className="rounded-full border border-line bg-field px-2.5 py-1 text-[11px] font-semibold text-neutral-800 hover:bg-white"
                                 >
@@ -872,7 +905,12 @@ export function AdminScreen() {
                                 </button>
                                 <button
                                   type="button"
-                                  onClick={() => void handleDeleteUser(u)}
+                                  onClick={() =>
+                                    setConfirmAction({
+                                      kind: "delete",
+                                      user: u,
+                                    })
+                                  }
                                   className="rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100"
                                 >
                                   Delete
@@ -1263,6 +1301,109 @@ export function AdminScreen() {
           )}
         </>
       )}
+
+      {/* Custom Confirmation Sheet for Role Escalation, Suspend, Reset & Delete */}
+      <AnimatePresence>
+        {confirmAction && (
+          <div
+            className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="adminConfirmTitle"
+          >
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              transition={{ duration: 0.15 }}
+              className="fixed inset-0 bg-black/45 backdrop-blur-[2px]"
+              onClick={() => {
+                if (!confirmBusy) setConfirmAction(null);
+              }}
+            />
+            <motion.div
+              ref={confirmTrapRef}
+              tabIndex={-1}
+              initial={{ opacity: 0, y: 20 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 12 }}
+              transition={{ duration: 0.18, ease: "easeOut" }}
+              className="relative z-10 w-full max-w-[400px] rounded-t-[28px] bg-white p-6 shadow-2xl sm:rounded-[28px]"
+            >
+              <h2
+                id="adminConfirmTitle"
+                className="text-base font-bold text-neutral-900"
+              >
+                {confirmAction.kind === "role"
+                  ? `Change role for ${confirmAction.user.email}?`
+                  : confirmAction.kind === "suspend"
+                    ? `${confirmAction.nextSuspended ? "Suspend" : "Restore"} ${confirmAction.user.email}?`
+                    : confirmAction.kind === "reset"
+                      ? `Send password reset code?`
+                      : `Delete ${confirmAction.user.email}?`}
+              </h2>
+              <p className="mt-1.5 text-xs leading-relaxed text-neutral-600">
+                {confirmAction.kind === "role" ? (
+                  <>
+                    This will set their access level to{" "}
+                    <strong className="text-neutral-900">
+                      {confirmAction.nextRole
+                        ? ROLE_NAMES[confirmAction.nextRole]
+                        : "Student (no admin access)"}
+                    </strong>{" "}
+                    and record the change in the security audit log.
+                  </>
+                ) : confirmAction.kind === "suspend" ? (
+                  confirmAction.nextSuspended ? (
+                    "Suspended accounts cannot download files or submit paper requests until restored."
+                  ) : (
+                    "This account will immediately regain normal STUDYMW library access."
+                  )
+                ) : confirmAction.kind === "reset" ? (
+                  <>
+                    STUDYMW will email a fresh 6-digit password reset code to{" "}
+                    <strong className="text-neutral-900">
+                      {confirmAction.user.email}
+                    </strong>
+                    .
+                  </>
+                ) : (
+                  "This permanently removes the account and its download history. This action cannot be undone."
+                )}
+              </p>
+              <div className="mt-5 flex gap-2.5">
+                <button
+                  type="button"
+                  disabled={confirmBusy}
+                  onClick={() => setConfirmAction(null)}
+                  className="flex-1 rounded-full border border-line bg-field py-2.5 text-xs font-semibold text-neutral-800 transition hover:bg-neutral-200/70 disabled:opacity-60"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="button"
+                  disabled={confirmBusy}
+                  onClick={() => void executeConfirmedAction()}
+                  className={cn(
+                    "flex-1 rounded-full py-2.5 text-xs font-semibold text-white shadow-sm transition active:scale-[0.99] disabled:opacity-60",
+                    confirmAction.kind === "delete" ||
+                      (confirmAction.kind === "suspend" &&
+                        confirmAction.nextSuspended)
+                      ? "bg-red-600 hover:bg-red-700"
+                      : "bg-linear-to-r from-brand-900 to-brand-500 hover:brightness-105",
+                  )}
+                >
+                  {confirmBusy
+                    ? "Applying…"
+                    : confirmAction.kind === "delete"
+                      ? "Delete account"
+                      : "Confirm"}
+                </button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+      </AnimatePresence>
     </AppShell>
   );
 }
