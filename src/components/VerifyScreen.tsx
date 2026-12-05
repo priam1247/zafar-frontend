@@ -2,8 +2,8 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
-import { motion, useAnimationControls } from "motion/react";
 import { HeroHeader } from "./HeroHeader";
+import { OtpInput, OTP_CODE_LENGTH, type OtpInputHandle } from "./OtpInput";
 import { useToast } from "./ToastProvider";
 import type { SuccessResult } from "./SuccessScreen";
 import { ApiError, friendlyAuthError, postJSON } from "@/lib/api";
@@ -14,7 +14,6 @@ import {
 } from "@/lib/pending-auth";
 import { cn } from "@/lib/utils";
 
-const CODE_LENGTH = 6;
 const RESEND_SECONDS = 30;
 
 /**
@@ -36,6 +35,16 @@ export function VerifyScreen({
   const [email, setEmail] = useState("");
   const [ready, setReady] = useState(false);
 
+  const [digits, setDigits] = useState<string[]>(() =>
+    Array<string>(OTP_CODE_LENGTH).fill(""),
+  );
+  const [otpError, setOtpError] = useState<string | null>(null);
+  const [verifying, setVerifying] = useState(false);
+  const [resending, setResending] = useState(false);
+  const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
+
+  const otpRef = useRef<OtpInputHandle>(null);
+
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     const paramEmail = params.get("email")?.trim() || "";
@@ -48,30 +57,19 @@ export function VerifyScreen({
     if (paramEmail) {
       setPendingAuth({ email: paramEmail, username: getPendingUsername() });
     }
+    // If `?resend=1` was passed, unlock the button immediately so the user can
+    // deliberately trigger a resend rather than firing an automatic POST on mount.
     if (params.get("resend") === "1") {
-      postJSON("/auth/resend", { email: resolved }).catch(() => {});
+      setSecondsLeft(0);
     }
     setEmail(resolved);
     setReady(true);
   }, [router]);
 
-  const [digits, setDigits] = useState<string[]>(() =>
-    Array<string>(CODE_LENGTH).fill(""),
-  );
-  const [otpError, setOtpError] = useState<string | null>(null);
-  const [verifying, setVerifying] = useState(false);
-  const [resending, setResending] = useState(false);
-  const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
-
-  const shakeControls = useAnimationControls();
-  const inputRefs = useRef<Array<HTMLInputElement | null>>(
-    Array<HTMLInputElement | null>(CODE_LENGTH).fill(null),
-  );
-
   // Focus the first digit when the screen opens
   useEffect(() => {
     if (!ready) return;
-    const t = setTimeout(() => inputRefs.current[0]?.focus(), 60);
+    const t = setTimeout(() => otpRef.current?.focusFirst(), 60);
     return () => clearTimeout(t);
   }, [ready]);
 
@@ -82,18 +80,11 @@ export function VerifyScreen({
     return () => clearTimeout(id);
   }, [secondsLeft]);
 
-  function triggerShake() {
-    shakeControls.start(
-      { x: [0, -1, 2, -3, 3, -3, 3, -2, 1, 0] },
-      { duration: 0.4, ease: "easeOut" },
-    );
-  }
-
   async function submitCode(code: string) {
     if (verifying || !email) return;
-    if (code.length < CODE_LENGTH) {
+    if (code.length < OTP_CODE_LENGTH) {
       setOtpError("Please enter all 6 digits from your email.");
-      triggerShake();
+      otpRef.current?.shake();
       return;
     }
 
@@ -112,55 +103,17 @@ export function VerifyScreen({
       });
     } catch (err) {
       setVerifying(false);
-      setDigits(Array<string>(CODE_LENGTH).fill(""));
-      setTimeout(() => inputRefs.current[0]?.focus(), 30);
-      triggerShake();
+      setDigits(Array<string>(OTP_CODE_LENGTH).fill(""));
+      setTimeout(() => otpRef.current?.focusFirst(), 30);
+      otpRef.current?.shake();
 
-      if (err instanceof ApiError && (err.status === 429 || /expired/i.test(err.message))) {
+      if (
+        err instanceof ApiError &&
+        (err.status === 429 || /expired/i.test(err.message))
+      ) {
         setSecondsLeft(0);
       }
       setOtpError(friendlyAuthError(err));
-    }
-  }
-
-  function handleDigitChange(index: number, raw: string) {
-    const digit = raw.replace(/\D/g, "").slice(-1);
-    const next = [...digits];
-    next[index] = digit;
-    setDigits(next);
-    setOtpError(null);
-    if (digit && index < CODE_LENGTH - 1) {
-      inputRefs.current[index + 1]?.focus();
-    }
-    if (next.join("").length === CODE_LENGTH && !verifying) {
-      void submitCode(next.join(""));
-    }
-  }
-
-  function handleDigitKeyDown(
-    index: number,
-    e: React.KeyboardEvent<HTMLInputElement>,
-  ) {
-    if (e.key === "Backspace" && !digits[index] && index > 0) {
-      inputRefs.current[index - 1]?.focus();
-    }
-  }
-
-  function handlePaste(e: React.ClipboardEvent) {
-    e.preventDefault();
-    const pasted = e.clipboardData
-      .getData("text")
-      .replace(/\D/g, "")
-      .slice(0, CODE_LENGTH);
-    if (!pasted) return;
-    const next = Array<string>(CODE_LENGTH)
-      .fill("")
-      .map((_, i) => pasted[i] ?? "");
-    setDigits(next);
-    setOtpError(null);
-    inputRefs.current[Math.min(pasted.length, CODE_LENGTH - 1)]?.focus();
-    if (pasted.length === CODE_LENGTH && !verifying) {
-      void submitCode(pasted);
     }
   }
 
@@ -173,7 +126,10 @@ export function VerifyScreen({
       showToast(`New 6-digit code sent to ${email}`);
       setSecondsLeft(RESEND_SECONDS);
     } catch (err) {
-      if (err instanceof ApiError && /already verified|cannot resend/i.test(err.message)) {
+      if (
+        err instanceof ApiError &&
+        /already verified|cannot resend/i.test(err.message)
+      ) {
         showToast("That email is already verified — sign in below.");
         router.push(`/login?email=${encodeURIComponent(email)}&verified=1`);
         return;
@@ -240,36 +196,21 @@ export function VerifyScreen({
           >
             Enter 6-digit code
           </label>
-          <motion.div
-            animate={shakeControls}
-            onPaste={handlePaste}
-            role="group"
-            aria-label="Verification code"
-            aria-describedby="otpError"
-            className="grid grid-cols-6 gap-2"
-          >
-            {digits.map((digit, i) => (
-              <input
-                key={i}
-                id={`otp-${i + 1}`}
-                ref={(el) => {
-                  inputRefs.current[i] = el;
-                }}
-                type="text"
-                inputMode="numeric"
-                maxLength={1}
-                value={digit}
-                autoComplete={i === 0 ? "one-time-code" : undefined}
-                aria-label={`Digit ${i + 1}`}
-                onChange={(e) => handleDigitChange(i, e.target.value)}
-                onKeyDown={(e) => handleDigitKeyDown(i, e)}
-                className={cn(
-                  "h-12 w-full rounded-xl border bg-field text-center text-lg font-semibold text-neutral-900 transition focus:border-brand-700 focus:bg-white focus:outline-none focus:ring-3 focus:ring-brand-700/15",
-                  otpError && !digit ? "border-red-500" : "border-line",
-                )}
-              />
-            ))}
-          </motion.div>
+          <OtpInput
+            ref={otpRef}
+            idPrefix="otp"
+            groupLabel="Verification code"
+            digits={digits}
+            onDigitsChange={(next) => {
+              setDigits(next);
+              setOtpError(null);
+            }}
+            onComplete={(code) => {
+              if (!verifying) void submitCode(code);
+            }}
+            error={otpError}
+            disabled={verifying}
+          />
           <p
             id="otpError"
             role="alert"

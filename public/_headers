@@ -46,6 +46,8 @@
 /_next/static/*
   Cache-Control: public, max-age=31536000, immutable
 
+# Static branding & hero artwork cached for 24h at the edge (bump filename or
+# query string if replacing /hero.webp or icon PNGs urgently).
 /favicon.ico
   Cache-Control: public, max-age=86400
 

@@ -54,7 +54,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
           aria-live="polite"
           animate={{ opacity: visible ? 1 : 0 }}
           transition={{ duration: 0.2 }}
-          className="pointer-events-none fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] left-1/2 z-50 max-w-[min(90vw,390px)] -translate-x-1/2 rounded-full bg-neutral-900 px-4 py-2 text-center text-xs font-medium text-white shadow-lg"
+          className="pointer-events-none fixed bottom-[calc(var(--tabbar-height,4.75rem)+env(safe-area-inset-bottom))] left-1/2 z-50 max-w-[min(90vw,390px)] -translate-x-1/2 rounded-full bg-neutral-900 px-4 py-2 text-center text-xs font-medium text-white shadow-lg"
         >
           {message}
         </motion.div>

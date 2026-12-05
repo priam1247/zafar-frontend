@@ -131,16 +131,26 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
     }
   }, [isLogin, router]);
 
-  // Keep latest Google credential handler in a ref for GIS callback
-  googleHandlerRef.current = (credential: string) => {
-    void submitGoogleCredential(credential);
-  };
+  // Keep latest Google credential handler in a ref without mutating during render
+  useEffect(() => {
+    googleHandlerRef.current = (credential: string) => {
+      void submitGoogleCredential(credential);
+    };
+  });
 
   // Load Google Identity Services SDK and mount an invisible clickable button
   // directly over the exact `studymw-auth-next` "Continue with Google" pill button
-  // so the visual look is 100% preserved AND clicking triggers Google's real ID-token popup!
+  // so the visual look is 100% preserved AND clicking triggers Google's real ID-token popup.
+  // Skipped on preview/localhost origins unless explicitly requested so dev consoles stay clean.
   useEffect(() => {
     if (!googleClientEnabled(GOOGLE_CLIENT_ID)) return;
+    const host = window.location.hostname;
+    const isUnauthorisedPreviewOrigin =
+      host.endsWith(".e2b.app") ||
+      host === "127.0.0.1" ||
+      host === "[::1]" ||
+      host === "::1";
+    if (isUnauthorisedPreviewOrigin) return;
 
     function initGis() {
       const api = window.google?.accounts?.id;
@@ -364,6 +374,8 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
     } else {
       // Login accepts either email or legacy username (min 3 chars)
       if (!trimmedEmail || trimmedEmail.length < 3) {
+        nextErrors.email = "Enter your email address or username";
+      } else if (trimmedEmail.includes("@") && !EMAIL_RE.test(trimmedEmail)) {
         nextErrors.email = "Enter a valid email address";
       }
       if (password.length < 6) {

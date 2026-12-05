@@ -3,9 +3,9 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { motion, useAnimationControls } from "motion/react";
 import { HeroHeader } from "./HeroHeader";
 import { FloatingField } from "./FloatingField";
+import { OtpInput, OTP_CODE_LENGTH, type OtpInputHandle } from "./OtpInput";
 import { PasswordField } from "./PasswordField";
 import { SuccessScreen } from "./SuccessScreen";
 import { PhoneShell } from "./PhoneShell";
@@ -15,7 +15,6 @@ import { getPendingEmail, setPendingAuth } from "@/lib/pending-auth";
 import { cn } from "@/lib/utils";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const CODE_LENGTH = 6;
 
 /**
  * Self-service Forgot / Reset Password flow matching `studymw-auth-next` design:
@@ -32,7 +31,7 @@ export function ForgotPasswordScreen() {
   const [emailError, setEmailError] = useState<string | undefined>();
 
   const [digits, setDigits] = useState<string[]>(() =>
-    Array<string>(CODE_LENGTH).fill(""),
+    Array<string>(OTP_CODE_LENGTH).fill(""),
   );
   const [codeError, setCodeError] = useState<string | null>(null);
   const [newPassword, setNewPassword] = useState("");
@@ -42,10 +41,7 @@ export function ForgotPasswordScreen() {
   const [bannerError, setBannerError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  const shakeControls = useAnimationControls();
-  const otpRefs = useRef<Array<HTMLInputElement | null>>(
-    Array<HTMLInputElement | null>(CODE_LENGTH).fill(null),
-  );
+  const otpRef = useRef<OtpInputHandle>(null);
 
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
@@ -72,46 +68,11 @@ export function ForgotPasswordScreen() {
       setSubmitting(false);
       setStep("reset");
       showToast("Reset code sent — check your email inbox.");
-      setTimeout(() => otpRefs.current[0]?.focus(), 60);
+      setTimeout(() => otpRef.current?.focusFirst(), 60);
     } catch (err) {
       setSubmitting(false);
       setBannerError(friendlyAuthError(err));
     }
-  }
-
-  function handleDigitChange(index: number, raw: string) {
-    const digit = raw.replace(/\D/g, "").slice(-1);
-    const next = [...digits];
-    next[index] = digit;
-    setDigits(next);
-    setCodeError(null);
-    if (digit && index < CODE_LENGTH - 1) {
-      otpRefs.current[index + 1]?.focus();
-    }
-  }
-
-  function handleDigitKeyDown(
-    index: number,
-    e: React.KeyboardEvent<HTMLInputElement>,
-  ) {
-    if (e.key === "Backspace" && !digits[index] && index > 0) {
-      otpRefs.current[index - 1]?.focus();
-    }
-  }
-
-  function handlePaste(e: React.ClipboardEvent) {
-    e.preventDefault();
-    const pasted = e.clipboardData
-      .getData("text")
-      .replace(/\D/g, "")
-      .slice(0, CODE_LENGTH);
-    if (!pasted) return;
-    const next = Array<string>(CODE_LENGTH)
-      .fill("")
-      .map((_, i) => pasted[i] ?? "");
-    setDigits(next);
-    setCodeError(null);
-    otpRefs.current[Math.min(pasted.length, CODE_LENGTH - 1)]?.focus();
   }
 
   async function handleResetSubmit(e: React.FormEvent) {
@@ -121,12 +82,9 @@ export function ForgotPasswordScreen() {
     const code = digits.join("");
     let hasErr = false;
 
-    if (code.length < CODE_LENGTH) {
+    if (code.length < OTP_CODE_LENGTH) {
       setCodeError("Enter the 6-digit code from your email");
-      shakeControls.start(
-        { x: [0, -1, 2, -3, 3, -3, 3, -2, 1, 0] },
-        { duration: 0.4, ease: "easeOut" },
-      );
+      otpRef.current?.shake();
       hasErr = true;
     }
     if (newPassword.length < 8) {
@@ -253,37 +211,18 @@ export function ForgotPasswordScreen() {
                   >
                     6-digit reset code
                   </label>
-                  <motion.div
-                    animate={shakeControls}
-                    onPaste={handlePaste}
-                    role="group"
-                    aria-label="Reset code"
-                    className="grid grid-cols-6 gap-2"
-                  >
-                    {digits.map((digit, i) => (
-                      <input
-                        key={i}
-                        id={`reset-otp-${i + 1}`}
-                        ref={(el) => {
-                          otpRefs.current[i] = el;
-                        }}
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={1}
-                        value={digit}
-                        autoComplete={i === 0 ? "one-time-code" : undefined}
-                        aria-label={`Digit ${i + 1}`}
-                        onChange={(e) => handleDigitChange(i, e.target.value)}
-                        onKeyDown={(e) => handleDigitKeyDown(i, e)}
-                        className={cn(
-                          "h-12 w-full rounded-xl border bg-field text-center text-lg font-semibold text-neutral-900 transition focus:border-brand-700 focus:bg-white focus:outline-none focus:ring-3 focus:ring-brand-700/15",
-                          codeError && !digit
-                            ? "border-red-500"
-                            : "border-line",
-                        )}
-                      />
-                    ))}
-                  </motion.div>
+                  <OtpInput
+                    ref={otpRef}
+                    idPrefix="reset-otp"
+                    groupLabel="Reset code"
+                    digits={digits}
+                    onDigitsChange={(next) => {
+                      setDigits(next);
+                      setCodeError(null);
+                    }}
+                    error={codeError}
+                    disabled={submitting}
+                  />
                   <p
                     role="alert"
                     className={cn(

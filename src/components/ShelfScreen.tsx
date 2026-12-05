@@ -18,7 +18,6 @@ import {
   authGetMeta,
   authPostJSON,
   confirmDownload,
-  dropConfirm,
   fetchSiteConfig,
   fetchWithTimeout,
   getApiBaseUrl,
@@ -523,9 +522,6 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
     }
   }
 
-  // Silence unused import warning while keeping dropConfirm available if needed
-  void dropConfirm;
-
   return (
     <AppShell
       activeTab={navTab}
@@ -709,13 +705,21 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
         <select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as SortKey)}
-          aria-label="Sort results"
-          className="h-9 rounded-xl border border-line bg-field px-3 text-xs font-semibold text-neutral-700 transition focus:border-brand-700 focus:bg-white focus:outline-none"
+          aria-label={hasMore ? "Sort loaded results" : "Sort results"}
+          className="select-clean h-9 rounded-xl border border-line bg-field pl-3 text-xs font-semibold text-neutral-700 transition focus:border-brand-700 focus:bg-white focus:outline-none"
         >
-          <option value="name-asc">Name (A → Z)</option>
-          <option value="name-desc">Name (Z → A)</option>
-          <option value="size-desc">Largest first</option>
-          <option value="size-asc">Smallest first</option>
+          <option value="name-asc">
+            {hasMore ? "Sort loaded: A → Z" : "Name (A → Z)"}
+          </option>
+          <option value="name-desc">
+            {hasMore ? "Sort loaded: Z → A" : "Name (Z → A)"}
+          </option>
+          <option value="size-desc">
+            {hasMore ? "Sort loaded: Largest" : "Largest first"}
+          </option>
+          <option value="size-asc">
+            {hasMore ? "Sort loaded: Smallest" : "Smallest first"}
+          </option>
         </select>
       </div>
 
@@ -864,7 +868,10 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
                       )}
                     </div>
 
-                    <h2 className="mt-1.5 line-clamp-2 text-sm font-bold leading-snug text-neutral-900">
+                    <h2
+                      title={cleanDisplayTitle(doc.name)}
+                      className="mt-1.5 line-clamp-2 text-sm font-bold leading-snug text-neutral-900"
+                    >
                       {cleanDisplayTitle(doc.name)}
                     </h2>
                   </div>

@@ -251,7 +251,7 @@ export function HelpScreen() {
                     id="request-section"
                     value={section}
                     onChange={(e) => setSection(e.target.value as ShelfSection)}
-                    className="h-12 w-full rounded-xl border border-line bg-white px-3.5 text-[16px] text-neutral-900 transition focus:border-brand-700 focus:outline-none sm:text-sm"
+                    className="select-clean h-12 w-full rounded-xl border border-line bg-white pl-3.5 text-[16px] text-neutral-900 transition focus:border-brand-700 focus:outline-none sm:text-sm"
                   >
                     {SECTION_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>

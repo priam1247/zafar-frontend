@@ -120,6 +120,8 @@ const PENDING_CONFIRM_KEY = "zafar_pending_confirms";
 const PENDING_CONFIRM_MAX = 20;
 const SITE_CONFIG_KEY = "zafar_site_config";
 const SITE_CONFIG_TTL_MS = 60000;
+const ADMIN_WHOAMI_KEY = "zafar_admin_whoami_v1";
+const ADMIN_WHOAMI_TTL_MS = 300000;
 
 export const REQUEST_TIMEOUT_MS = 15000;
 export const LIST_TIMEOUT_MS = 45000;
@@ -207,9 +209,11 @@ export function clearToken() {
 
 export function signOut() {
   clearToken();
+  adminWhoamiInflight = null;
   if (typeof window === "undefined") return;
   try {
     window.sessionStorage.removeItem("zafar_admin_role");
+    window.sessionStorage.removeItem(ADMIN_WHOAMI_KEY);
     window.sessionStorage.removeItem(SITE_CONFIG_KEY);
   } catch {
     // ignore
@@ -217,9 +221,11 @@ export function signOut() {
 }
 
 export function forgetAdminHint() {
+  adminWhoamiInflight = null;
   if (typeof window === "undefined") return;
   try {
     window.sessionStorage.removeItem("zafar_admin_role");
+    window.sessionStorage.removeItem(ADMIN_WHOAMI_KEY);
   } catch {
     // ignore
   }
@@ -749,22 +755,71 @@ export async function fetchSiteConfig(force = false): Promise<SiteConfig | null>
   }
 }
 
-export async function fetchAdminWhoami(): Promise<AdminWhoami | null> {
+let adminWhoamiInflight: Promise<AdminWhoami | null> | null = null;
+
+export async function fetchAdminWhoami(
+  force = false,
+): Promise<AdminWhoami | null> {
   const token = getToken();
   if (!token) return null;
-  try {
-    const res = await apiFetchRaw(
-      "/admin/whoami",
-      {
-        headers: { Authorization: `Bearer ${token}` },
-      },
-      8000,
-    );
-    if (res.status !== 200) return null;
-    return await parseJsonResponse<AdminWhoami>(res);
-  } catch {
-    return null;
+
+  const cacheIdentity = `${currentUserSuffix()}:${typeof window !== "undefined" ? window.location.search : ""}`;
+  if (!force && typeof window !== "undefined") {
+    try {
+      const raw = window.sessionStorage.getItem(ADMIN_WHOAMI_KEY);
+      if (raw) {
+        const cached = JSON.parse(raw) as {
+          at?: number;
+          id?: string;
+          data?: AdminWhoami | null;
+        };
+        if (
+          cached &&
+          cached.id === cacheIdentity &&
+          typeof cached.at === "number" &&
+          Date.now() - cached.at < ADMIN_WHOAMI_TTL_MS &&
+          "data" in cached
+        ) {
+          return cached.data ?? null;
+        }
+      }
+    } catch {
+      // ignore
+    }
+    if (adminWhoamiInflight) return adminWhoamiInflight;
   }
+
+  const req = (async () => {
+    try {
+      const res = await apiFetchRaw(
+        "/admin/whoami",
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
+        8000,
+      );
+      const data =
+        res.status === 200 ? await parseJsonResponse<AdminWhoami>(res) : null;
+      if (typeof window !== "undefined") {
+        try {
+          window.sessionStorage.setItem(
+            ADMIN_WHOAMI_KEY,
+            JSON.stringify({ at: Date.now(), id: cacheIdentity, data }),
+          );
+        } catch {
+          // ignore
+        }
+      }
+      return data;
+    } catch {
+      return null;
+    } finally {
+      adminWhoamiInflight = null;
+    }
+  })();
+
+  adminWhoamiInflight = req;
+  return req;
 }
 
 export async function authGet<T = unknown>(
@@ -856,7 +911,10 @@ export async function adminRequest<T = unknown>(
     timeout?: number;
   },
 ): Promise<{ data: T; total: number | null }> {
-  const token = getToken() || "";
+  const token = getToken();
+  if (!token) {
+    throw new ApiError("Authentication required", { status: 401 });
+  }
   const headers: Record<string, string> = {
     Authorization: `Bearer ${token}`,
   };
