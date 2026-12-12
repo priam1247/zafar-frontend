@@ -6,7 +6,7 @@
  * Compatible with Cloudflare Pages static export (`output: "export"`):
  *  - Direct CORS calls to `API_BASE_URL` (only `?api=` on localhost overrides it)
  *  - JWT storage in `localStorage` / `sessionStorage` (`zafar_token`, `zafar_me`)
- *  - Per-account recent download tracking + persistent `/drive/confirm/{id}` queue
+ *  - Per-account recent download tracking
  *  - Cold-start `/health` warm-up, 45s catalogue timeout + retry, 60s ticket timeout
  */
 
@@ -143,8 +143,6 @@ const TOKEN_KEY = "zafar_token";
 const ME_KEY = "zafar_me";
 const RECENT_DOWNLOADS_KEY = "zafar_recent_downloads";
 const RECENT_DOWNLOADS_MAX = 40;
-const PENDING_CONFIRM_KEY = "zafar_pending_confirms";
-const PENDING_CONFIRM_MAX = 20;
 const SITE_CONFIG_KEY = "zafar_site_config";
 const SITE_CONFIG_TTL_MS = 60000;
 const ADMIN_WHOAMI_KEY = "zafar_admin_whoami_v1";
@@ -153,7 +151,6 @@ const ADMIN_WHOAMI_TTL_MS = 300000;
 export const REQUEST_TIMEOUT_MS = 15000;
 export const LIST_TIMEOUT_MS = 45000;
 export const TICKET_TIMEOUT_MS = 60000;
-export const FILE_TIMEOUT_MS = 90000;
 const LIST_RETRY_DELAY_MS = 1200;
 
 let resolvedApiBase: string | null = null;
@@ -425,84 +422,6 @@ export function clearRecentDownloads() {
   }
 }
 
-/* ---------- Persistent Download Confirmations Queue ---------- */
-
-function pendingConfirmStorageKey(): string {
-  return `${PENDING_CONFIRM_KEY}_${currentUserSuffix()}`;
-}
-
-export function getPendingConfirms(): string[] {
-  if (typeof window === "undefined") return [];
-  try {
-    const parsed = JSON.parse(
-      window.localStorage.getItem(pendingConfirmStorageKey()) || "[]",
-    );
-    return Array.isArray(parsed) ? parsed.map(String) : [];
-  } catch {
-    return [];
-  }
-}
-
-function savePendingConfirms(list: string[]) {
-  if (typeof window === "undefined") return;
-  try {
-    window.localStorage.setItem(
-      pendingConfirmStorageKey(),
-      JSON.stringify(list.slice(-PENDING_CONFIRM_MAX)),
-    );
-  } catch {
-    // ignore
-  }
-}
-
-export function queueConfirm(downloadId?: string | number | null) {
-  if (downloadId === null || downloadId === undefined || downloadId === "") {
-    return;
-  }
-  const id = String(downloadId);
-  const list = getPendingConfirms();
-  if (!list.includes(id)) {
-    list.push(id);
-    savePendingConfirms(list);
-  }
-}
-
-export function dropConfirm(downloadId: string | number) {
-  const id = String(downloadId);
-  savePendingConfirms(getPendingConfirms().filter((x) => x !== id));
-}
-
-export async function confirmDownload(downloadId: string | number) {
-  const id = String(downloadId);
-  try {
-    const data = await authPostJSON(
-      `/drive/confirm/${encodeURIComponent(id)}`,
-      {},
-    );
-    dropConfirm(id);
-    return data;
-  } catch (err) {
-    if (err instanceof ApiError && err.status > 0 && err.status < 500) {
-      dropConfirm(id);
-    }
-    throw err;
-  }
-}
-
-export async function flushConfirms(): Promise<number> {
-  const waiting = getPendingConfirms();
-  let sent = 0;
-  for (const id of waiting) {
-    try {
-      await confirmDownload(id);
-      sent += 1;
-    } catch {
-      // leave 5xx / network errors queued for next visit
-    }
-  }
-  return sent;
-}
-
 /* ---------- Error & HTTP Transport ---------- */
 
 export function extractErrorMessage(data: unknown): string {
@@ -545,6 +464,12 @@ export function friendlyAuthError(err: unknown): string {
     }
     if (!err.status) {
       return "Could not reach the server. Check your connection.";
+    }
+    if (err.code === "too_many_attempts") {
+      const wait = waitPhrase(err.retryAfter);
+      return wait
+        ? `Too many incorrect attempts. Try again in ${wait}.`
+        : "Too many incorrect attempts. Please try again later.";
     }
     if (/only gmail addresses/i.test(err.message)) {
       return "Use a Gmail address (@gmail.com) — that is where we send your verification code.";

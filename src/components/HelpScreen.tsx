@@ -31,7 +31,7 @@ const FAQ_ITEMS: Array<{ id: string; q: string; a: string }> = [
   {
     id: "interrupted",
     q: "What happens if my network drops mid-download?",
-    a: "STUDYMW uses a two-step confirmation system. Unconfirmed reservations expire automatically on the server if the PDF never finishes arriving on your phone.",
+    a: "The browser's download manager handles the transfer. If your connection drops, retry or resume the same download when your browser supports it; the proxy charges the daily allowance once when the transfer starts, not when a ticket is requested."
   },
   {
     id: "gmail",

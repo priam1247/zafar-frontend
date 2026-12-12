@@ -154,7 +154,7 @@ export function SettingsScreen() {
     <AppShell
       activeTab="settings"
       title="Settings"
-      subtitle="Your STUDYMW account, today's server download allowances, and files saved on this device."
+      subtitle="Your STUDYMW account, today's server download allowances, and recent download activity on this device."
     >
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
         {/* Account Summary + Password Security */}
@@ -365,11 +365,11 @@ export function SettingsScreen() {
             <div className="flex items-center justify-between gap-2">
               <div>
                 <h2 className="text-sm font-bold text-neutral-900">
-                  Downloaded on this phone ({recent.length})
+                  Download starts on this device ({recent.length})
                 </h2>
                 <p className="mt-0.5 text-xs text-neutral-600">
-                  Stored privately in this browser so cards can show
-                  &ldquo;Downloaded&rdquo;.
+                  Stored privately after handing each file to your browser;
+                  the download manager tracks when it finishes.
                 </p>
               </div>
               {recent.length > 0 && (
@@ -385,7 +385,7 @@ export function SettingsScreen() {
 
             {recent.length === 0 ? (
               <p className="mt-4 rounded-xl border border-dashed border-line bg-white px-4 py-6 text-center text-xs text-neutral-500">
-                Files you download on this device will appear here.
+                Files you start downloading on this device will appear here.
               </p>
             ) : (
               <ul className="mt-4 divide-y divide-line rounded-xl border border-line bg-white">

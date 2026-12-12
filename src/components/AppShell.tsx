@@ -10,7 +10,6 @@ import {
   fetchAdminWhoami,
   fetchCurrentUserProfile,
   fetchSiteConfig,
-  flushConfirms,
   fullName,
   getMe,
   getToken,
@@ -27,7 +26,6 @@ import { cn } from "@/lib/utils";
 let sessionBootstrapped = false;
 let cachedSiteConfigMem: SiteConfig | null = null;
 let cachedIsAdminMem = false;
-let confirmsFlushedOnce = false;
 let profileSyncedForToken: string | null = null;
 
 export type NavTabId =
@@ -272,7 +270,7 @@ export function AppShell({
     [querySuffix],
   );
 
-  // Auth gate + one-time background confirm drain + cached site config & admin probe
+  // Auth gate + cached site config & admin probe
   useEffect(() => {
     const demo = isDemoMode();
     setDemoActive(demo);
@@ -304,12 +302,6 @@ export function AppShell({
     }
     sessionBootstrapped = true;
     setAuthReady(true);
-
-    // Drain any interrupted download confirmations once per app boot
-    if (!confirmsFlushedOnce) {
-      confirmsFlushedOnce = true;
-      void flushConfirms();
-    }
 
     // Silently renew aging 12h session token (`POST /auth/refresh`) if in final third of life
     void maybeRefreshSession();
@@ -367,7 +359,6 @@ export function AppShell({
     sessionBootstrapped = false;
     cachedIsAdminMem = false;
     cachedSiteConfigMem = null;
-    confirmsFlushedOnce = false;
     signOut();
     setConfirmLogout(false);
     setDrawerOpen(false);
