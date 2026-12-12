@@ -9,11 +9,14 @@
  *    marking_keys: 10) on a UTC calendar day.
  */
 
+import { compareShelfTitles } from "./utils";
+
 const TOKEN_KEY = "zafar_token";
 const ME_KEY = "zafar_me";
 const DEMO_QUOTA_KEY = "zafar_demo_quota_v4";
 
 let lastCheckedSearch: string | null = null;
+const claimedDemoTickets = new Set<string>();
 
 /** Build a byte-accurate, spec-valid single-page PDF with exact xref byte offsets. */
 function buildValidDemoPdf(title = "STUDYMW Sample Document"): string {
@@ -444,6 +447,7 @@ export async function handleDemoRequest(
     const sec = url.searchParams.get("section") || "papers";
     const cat = (url.searchParams.get("category") || "").trim().toLowerCase();
     const q = (url.searchParams.get("q") || "").trim().toLowerCase();
+    const sort = url.searchParams.get("sort") || "name-asc";
     const limit = Math.max(1, Number(url.searchParams.get("limit")) || 50);
     const offset = Math.max(0, Number(url.searchParams.get("offset")) || 0);
 
@@ -453,6 +457,21 @@ export async function handleDemoRequest(
     }
     if (q) {
       rows = rows.filter((r) => r.name.toLowerCase().includes(q));
+    }
+    if (sort === "name-desc") {
+      rows.sort((a, b) => compareShelfTitles(a.name, b.name, "desc"));
+    } else if (sort === "size-desc") {
+      rows.sort(
+        (a, b) =>
+          b.size_bytes - a.size_bytes || compareShelfTitles(a.name, b.name),
+      );
+    } else if (sort === "size-asc") {
+      rows.sort(
+        (a, b) =>
+          a.size_bytes - b.size_bytes || compareShelfTitles(a.name, b.name),
+      );
+    } else {
+      rows.sort((a, b) => compareShelfTitles(a.name, b.name));
     }
     const total = rows.length;
     const page = rows.slice(offset, offset + limit);
@@ -467,35 +486,69 @@ export async function handleDemoRequest(
     if (!bucket) {
       return jsonResponse(400, { detail: `Unknown section '${sec}'` });
     }
+    const docId = decodeURIComponent(pathname.replace("/drive/download/", ""));
+    const matched = (DOCS[sec] || []).find((d) => d.id === docId);
+    if (!matched) {
+      return jsonResponse(404, { detail: "File not found in this section" });
+    }
+    const pdfBytes = buildValidDemoPdf(matched.name || "STUDYMW Sample PDF");
+    const dataUri =
+      "data:application/pdf;base64," +
+      (typeof btoa === "function" ? btoa(pdfBytes) : "");
+    return jsonResponse(200, {
+      // Ticket creation is free. The demo simulates the proxy's claim separately.
+      download_id: `demo-${bucket}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
+      url: dataUri,
+      expires_in: 86400,
+      quota: readDemoQuota(),
+    });
+  }
+  if (pathname.startsWith("/drive/claim/") && method === "POST") {
+    const ticketId = decodeURIComponent(pathname.slice("/drive/claim/".length));
+    const ticketMatch = ticketId.match(
+      /^demo-(papers|books|notes|marking_keys)-/,
+    );
+    const bucket = ticketMatch?.[1];
+    if (!bucket) {
+      return jsonResponse(403, { detail: "Invalid demo download ticket" });
+    }
     const quota = readDemoQuota();
+    if (claimedDemoTickets.has(ticketId)) {
+      return jsonResponse(200, {
+        download_id: ticketId,
+        charged: false,
+        quota,
+      });
+    }
     const leftKey = `${bucket}_left`;
     const usedKey = `${bucket}_downloaded_today`;
     const currentLeft = Number(quota[leftKey] ?? 0);
     if (currentLeft <= 0) {
+      const now = new Date();
+      const nextUtcMidnight = Date.UTC(
+        now.getUTCFullYear(),
+        now.getUTCMonth(),
+        now.getUTCDate() + 1,
+      );
+      const retryAfter = Math.max(
+        1,
+        Math.ceil((nextUtcMidnight - now.getTime()) / 1000),
+      );
       return jsonResponse(
         429,
         { detail: "Daily download limit reached" },
-        { "X-Error-Code": "limit_reached", "Retry-After": "3600" },
+        { "X-Error-Code": "limit_reached", "Retry-After": String(retryAfter) },
       );
     }
     quota[leftKey] = currentLeft - 1;
     quota[usedKey] = Number(quota[usedKey] ?? 0) + 1;
     writeDemoQuota(quota);
-    const docId = decodeURIComponent(pathname.replace("/drive/download/", ""));
-    const matched = (DOCS[sec] || []).find((d) => d.id === docId);
-    const pdfBytes = buildValidDemoPdf(matched?.name || "STUDYMW Sample PDF");
-    const dataUri =
-      "data:application/pdf;base64," +
-      (typeof btoa === "function" ? btoa(pdfBytes) : "");
+    claimedDemoTickets.add(ticketId);
     return jsonResponse(200, {
-      download_id: `demo-${Date.now()}`,
-      url: dataUri,
-      expires_in: 300,
+      download_id: ticketId,
+      charged: true,
       quota,
     });
-  }
-  if (pathname.startsWith("/drive/confirm/") && method === "POST") {
-    return jsonResponse(200, { confirmed: true });
   }
   if (pathname === "/requests" && method === "POST") {
     return jsonResponse(201, { ok: true });

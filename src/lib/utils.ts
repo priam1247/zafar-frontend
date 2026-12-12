@@ -45,13 +45,32 @@ export function formatWhen(iso?: string | null): string {
   }
 }
 
-/** Human phrase for Retry-After seconds ("20 seconds", "a minute"). */
+/** Human phrase for Retry-After seconds ("20 seconds", "6 hours", "1 day"). */
 export function waitPhrase(seconds?: number | null): string {
   if (!seconds || !(seconds > 0)) return "";
   if (seconds <= 1) return "a second";
-  if (seconds < 60) return `${Math.round(seconds)} seconds`;
-  const mins = Math.ceil(seconds / 60);
-  return mins === 1 ? "a minute" : `${mins} minutes`;
+  if (seconds < 60) return `${Math.ceil(seconds)} seconds`;
+
+  const totalMinutes = Math.ceil(seconds / 60);
+  if (totalMinutes < 60) {
+    return totalMinutes === 1 ? "a minute" : `${totalMinutes} minutes`;
+  }
+
+  const totalHours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (totalHours < 24) {
+    const hoursText = `${totalHours} hour${totalHours === 1 ? "" : "s"}`;
+    return minutes
+      ? `${hoursText} ${minutes} minute${minutes === 1 ? "" : "s"}`
+      : hoursText;
+  }
+
+  const days = Math.floor(totalHours / 24);
+  const hours = totalHours % 24;
+  const daysText = `${days} day${days === 1 ? "" : "s"}`;
+  return hours
+    ? `${daysText} ${hours} hour${hours === 1 ? "" : "s"}`
+    : daysText;
 }
 
 /** Format numeric count with grouping ("1,187"). */

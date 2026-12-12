@@ -10,19 +10,15 @@ import {
   type QuotaSection,
   type ShelfSection,
   ApiError,
-  FILE_TIMEOUT_MS,
   LIST_TIMEOUT_MS,
   QUOTA_SECTIONS,
   TICKET_TIMEOUT_MS,
   authGet,
   authGetMeta,
   authPostJSON,
-  confirmDownload,
   fetchSiteConfig,
-  fetchWithTimeout,
   getApiBaseUrl,
   getRecentDownloads,
-  queueConfirm,
   readQuotaBucket,
   recordDownload,
   safeMessage,
@@ -30,7 +26,6 @@ import {
 import { isDemoMode } from "@/lib/demo";
 import {
   cn,
-  compareShelfTitles,
   formatSize,
   groupCount,
   waitPhrase,
@@ -45,7 +40,6 @@ type SortKey = "name-asc" | "name-desc" | "size-desc" | "size-asc";
 type DownloadTicket = {
   download_id: string | number;
   url: string;
-  expires_in?: number;
   quota?: QuotaResponse;
 };
 
@@ -56,28 +50,6 @@ function cleanDisplayTitle(name: string): string {
 function safePdfFilename(name: string): string {
   const base = name.replace(/[\\/:*?"<>|]+/g, "-").trim() || "StudyMW-Document";
   return /\.pdf$/i.test(base) ? base : `${base}.pdf`;
-}
-
-function isUsefulCategory(section: ShelfSection, rawName: string): boolean {
-  const key = String(rawName || "")
-    .trim()
-    .toLowerCase()
-    .replace(/[\s_-]+/g, " ");
-  if (!key) return false;
-  const redundant = new Set([
-    section,
-    "books",
-    "book",
-    "papers",
-    "past papers",
-    "primary",
-    "notes",
-    "note",
-    "marking keys",
-    "marking key",
-    "secondary",
-  ]);
-  return !redundant.has(key);
 }
 
 function formatCategoryLabel(raw: string): string {
@@ -174,7 +146,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
   const [downloadBusy, setDownloadBusy] = useState(false);
   const [activeDownloadId, setActiveDownloadId] = useState<string | null>(null);
   const [downloadStage, setDownloadStage] = useState<string>("");
-  const [downloadedIds, setDownloadedIds] = useState<Set<string>>(new Set());
+  const [downloadStartedIds, setDownloadStartedIds] = useState<Set<string>>(new Set());
 
   const loadSeqRef = useRef(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -197,7 +169,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
     }
 
     const recent = getRecentDownloads();
-    setDownloadedIds(new Set(recent.map((r) => String(r.id))));
+    setDownloadStartedIds(new Set(recent.map((r) => String(r.id))));
 
     fetchSiteConfig()
       .then((cfg) => {
@@ -281,7 +253,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
                 ? String((item as { name: unknown }).name)
                 : "",
           )
-          .filter((n) => isUsefulCategory(activeSection, n));
+          .filter((name) => name.trim().length > 0);
         setCategories(names);
       })
       .catch(() => {
@@ -293,7 +265,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
     };
   }, [activeSection]);
 
-  // Load paginated items from `GET /drive/papers?section=...&category=...&q=...&limit=50&offset=...`
+  // Load server-sorted pages from `GET /drive/papers?section=...&sort=...&category=...&q=...&limit=...&offset=...`
   const fetchPage = useCallback(
     async (offset: number, append: boolean) => {
       const seq = ++loadSeqRef.current;
@@ -307,6 +279,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
 
       const qs = new URLSearchParams({
         section: activeSection,
+        sort: sortBy,
         limit: String(PAGE_SIZE),
         offset: String(offset),
       });
@@ -359,33 +332,12 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
         }
       }
     },
-    [activeSection, selectedCategory, debouncedQuery],
+    [activeSection, selectedCategory, debouncedQuery, sortBy],
   );
 
   useEffect(() => {
     void fetchPage(0, false);
   }, [fetchPage]);
-
-  // Sorted items view (letters A–Z always sort ahead of leading digits/symbols)
-  const sortedItems = useMemo(() => {
-    const copy = items.slice();
-    copy.sort((a, b) => {
-      const sizeA = a.size_bytes ?? a.size ?? 0;
-      const sizeB = b.size_bytes ?? b.size ?? 0;
-      switch (sortBy) {
-        case "name-desc":
-          return compareShelfTitles(a.name, b.name, "desc");
-        case "size-desc":
-          return sizeB - sizeA || compareShelfTitles(a.name, b.name, "asc");
-        case "size-asc":
-          return sizeA - sizeB || compareShelfTitles(a.name, b.name, "asc");
-        case "name-asc":
-        default:
-          return compareShelfTitles(a.name, b.name, "asc");
-      }
-    });
-    return copy;
-  }, [items, sortBy]);
 
   // Compute spare allowances in other shelves when this shelf hits 0
   const spareSummary = useMemo(() => {
@@ -411,21 +363,11 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       : "All daily download allowances are used for today — everything refills at 02:00 Malawi time.";
   }, [quotaRaw, quotaBadge, quotaSection]);
 
-  // 2-Phase Signed Download + Persistent Confirm Queue
+  // Tickets are free; the proxy claims the allowance when the browser starts the transfer.
   async function handleDownload(doc: DriveDoc) {
     if (downloadBusy) {
       showToast("One download at a time — finishing the current file first.");
       return;
-    }
-
-    // Re-verify against server if local badge says 0 (in case a reservation expired or UTC day rolled over)
-    if (quotaBadge && quotaBadge.left <= 0) {
-      const latest = await refreshQuota();
-      const b = readQuotaBucket(latest, activeSection);
-      if (!b.left || b.left <= 0) {
-        showToast("Daily limit reached for this shelf.");
-        return;
-      }
     }
 
     setDownloadBusy(true);
@@ -433,7 +375,6 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
     setDownloadStage("Preparing…");
 
     try {
-      // Phase 1: Request signed download ticket (`?section=` is mandatory on Koyeb!)
       const ticket = await authPostJSON<DownloadTicket>(
         `/drive/download/${encodeURIComponent(doc.id)}?section=${encodeURIComponent(activeSection)}`,
         null,
@@ -457,45 +398,27 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
           ? ticket.url
           : `${getApiBaseUrl()}${ticket.url.startsWith("/") ? "" : "/"}${ticket.url}`;
 
-      const filename = safePdfFilename(doc.name);
-      setDownloadStage("Downloading…");
-
-      if (isDemoMode() || resolvedUrl.startsWith("data:")) {
-        const a = document.createElement("a");
-        a.href = resolvedUrl;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-      } else {
-        const resp = await fetchWithTimeout(resolvedUrl, {}, FILE_TIMEOUT_MS);
-        if (!resp.ok) {
-          if (resp.status === 403) {
-            throw new ApiError(
-              "That download link expired before finishing. Tap Download again for a fresh link.",
-              { status: 403 },
-            );
-          }
-          throw new ApiError(
-            "Could not finish downloading the PDF. Your allowance was not permanently charged.",
-            { status: resp.status },
-          );
-        }
-
-        const blob = await resp.blob();
-        const blobUrl = URL.createObjectURL(blob);
-        const a = document.createElement("a");
-        a.href = blobUrl;
-        a.download = filename;
-        document.body.appendChild(a);
-        a.click();
-        a.remove();
-        // Keep blob URL alive for 60s so iOS Safari finishes writing to Downloads
-        setTimeout(() => URL.revokeObjectURL(blobUrl), 60_000);
+      // Demo mode has no Cloudflare proxy, so simulate its claim before saving the sample PDF.
+      if (isDemoMode()) {
+        const claim = await authPostJSON<{ quota?: QuotaResponse }>(
+          `/drive/claim/${encodeURIComponent(String(ticket.download_id))}`,
+          null,
+          { timeout: TICKET_TIMEOUT_MS },
+        );
+        if (claim?.quota) applyQuota(claim.quota);
       }
 
-      // File is now saved on device! Mark card & local history immediately
-      setDownloadedIds((prev) => {
+      const filename = safePdfFilename(doc.name);
+      setDownloadStage("Starting download…");
+      const a = document.createElement("a");
+      a.href = resolvedUrl;
+      a.download = filename;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+
+      // The browser owns the transfer now; the page cannot observe when its download manager finishes.
+      setDownloadStartedIds((prev) => {
         const next = new Set(prev);
         next.add(String(doc.id));
         return next;
@@ -506,23 +429,20 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
         category: doc.category || "",
         section: activeSection,
       });
-
-      // Phase 2: Queue & confirm download (`POST /drive/confirm/{download_id}`)
-      queueConfirm(ticket.download_id);
-      try {
-        await confirmDownload(ticket.download_id);
-      } catch {
-        // Stays queued in localStorage for automatic retry on next page load
-      }
-      void refreshQuota();
-      showToast(`Saved ${cleanDisplayTitle(doc.name)}`);
+      showToast(`Download started: ${cleanDisplayTitle(doc.name)}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) {
-        setQuotaBadge((prev) =>
-          prev ? { ...prev, left: 0 } : { section: quotaSection, left: 0, limit: 1 },
-        );
         void refreshQuota();
-        showToast("Daily allowance reached for this shelf.");
+        const wait = waitPhrase(err.retryAfter);
+        showToast(
+          err.code === "limit_reached"
+            ? wait
+              ? `Daily allowance reached. Try again in ${wait}.`
+              : "Daily allowance reached."
+            : wait
+              ? `Too many download requests. Try again in ${wait}.`
+              : "Too many download requests. Try again shortly.",
+        );
       } else {
         void refreshQuota();
         showToast(
@@ -711,7 +631,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
           ) : (
             <>
               <strong className="font-semibold text-neutral-800">
-                {groupCount(sortedItems.length)}
+                {groupCount(items.length)}
                 {hasMore ? "+" : ""}
               </strong>{" "}
               {meta.emptyNoun}
@@ -722,21 +642,13 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
         <select
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as SortKey)}
-          aria-label={hasMore ? "Sort loaded results" : "Sort results"}
+          aria-label="Sort all results"
           className="select-clean h-9 rounded-xl border border-line bg-field pl-3 text-xs font-semibold text-neutral-700 transition focus:border-brand-700 focus:bg-white focus:outline-none"
         >
-          <option value="name-asc">
-            {hasMore ? "Sort loaded: A → Z" : "Name (A → Z)"}
-          </option>
-          <option value="name-desc">
-            {hasMore ? "Sort loaded: Z → A" : "Name (Z → A)"}
-          </option>
-          <option value="size-desc">
-            {hasMore ? "Sort loaded: Largest" : "Largest first"}
-          </option>
-          <option value="size-asc">
-            {hasMore ? "Sort loaded: Smallest" : "Smallest first"}
-          </option>
+          <option value="name-asc">Name (A → Z)</option>
+          <option value="name-desc">Name (Z → A)</option>
+          <option value="size-desc">Largest first</option>
+          <option value="size-asc">Smallest first</option>
         </select>
       </div>
 
@@ -782,7 +694,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       )}
 
       {/* Empty State */}
-      {!loading && !errorMsg && sortedItems.length === 0 && (
+      {!loading && !errorMsg && items.length === 0 && (
         <div className="mt-6 flex flex-col items-center rounded-2xl border border-line bg-field px-6 py-10 text-center">
           <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-700/10 text-brand-700">
             <svg
@@ -833,21 +745,15 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       )}
 
       {/* Document Cards Grid */}
-      {!loading && !errorMsg && sortedItems.length > 0 && (
+      {!loading && !errorMsg && items.length > 0 && (
         <div className="mt-3.5 grid grid-cols-1 gap-3 md:grid-cols-2">
-          {sortedItems.map((doc) => {
+          {items.map((doc) => {
             const isThisBusy = activeDownloadId === doc.id;
-            const isDownloaded = downloadedIds.has(String(doc.id));
+            const wasStarted = downloadStartedIds.has(String(doc.id));
             const isFeatured = featuredIds.has(String(doc.id));
             const rawBytes = doc.size_bytes ?? doc.size;
             const sizeLabel = formatSize(rawBytes);
-            const showCat =
-              doc.category && isUsefulCategory(activeSection, doc.category)
-                ? doc.category
-                : "";
-            const exhausted = Boolean(
-              quotaBadge && quotaBadge.left <= 0 && !isThisBusy,
-            );
+            const showCat = doc.category || "";
 
             return (
               <article
@@ -882,9 +788,9 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
                           General
                         </span>
                       )}
-                      {isDownloaded && (
+                      {wasStarted && (
                         <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
-                          Downloaded
+                          Started
                         </span>
                       )}
                     </div>
@@ -905,16 +811,14 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
 
                   <button
                     type="button"
-                    aria-disabled={exhausted || isThisBusy}
+                    aria-disabled={isThisBusy}
                     disabled={isThisBusy}
                     onClick={() => void handleDownload(doc)}
                     className={cn(
                       "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition active:scale-[0.99]",
-                      exhausted
-                        ? "border border-line bg-neutral-100 text-neutral-400"
-                        : isDownloaded
-                          ? "border border-brand-700/30 bg-white text-brand-900 hover:bg-brand-700/8"
-                          : "bg-linear-to-r from-brand-900 to-brand-500 text-white shadow-sm shadow-brand-700/20 hover:brightness-105",
+                      wasStarted
+                        ? "border border-brand-700/30 bg-white text-brand-900 hover:bg-brand-700/8"
+                        : "bg-linear-to-r from-brand-900 to-brand-500 text-white shadow-sm shadow-brand-700/20 hover:brightness-105",
                     )}
                   >
                     {isThisBusy ? (
@@ -922,8 +826,6 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
                         <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
                         <span>{downloadStage || "Downloading…"}</span>
                       </>
-                    ) : exhausted ? (
-                      <span>Limit reached</span>
                     ) : (
                       <>
                         <svg
@@ -940,7 +842,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
                             d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"
                           />
                         </svg>
-                        <span>{isDownloaded ? "Download again" : "Download"}</span>
+                        <span>{wasStarted ? "Download again" : "Download"}</span>
                       </>
                     )}
                   </button>

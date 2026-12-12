@@ -292,8 +292,9 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
 
   assert.ok(
     apiSource.includes("zafar_recent_downloads") &&
-      apiSource.includes("zafar_pending_confirms"),
-    "Uses per-user localStorage keys for downloads and confirm queue",
+      !apiSource.includes("zafar_pending_confirms") &&
+      !apiSource.includes("/drive/confirm/"),
+    "Keeps per-user download history without the deprecated confirmation queue",
   );
 
   assert.ok(
@@ -314,7 +315,8 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
     "formatSize returns empty string on missing/zero bytes",
   );
 
-  // ShelfScreen passes ?section= on /drive/download/{id} and calls confirmDownload
+  // ShelfScreen asks for a free ticket, delegates the transfer to the browser,
+  // and sends the selected sort to the server before pagination.
   const shelfSource = fs.readFileSync(
     path.join(SRC, "components/ShelfScreen.tsx"),
     "utf8",
@@ -325,13 +327,30 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
     "ShelfScreen sends mandatory ?section= query param on POST /drive/download/{id}",
   );
   assert.ok(
-    shelfSource.includes("queueConfirm") &&
-      shelfSource.includes("confirmDownload"),
-    "ShelfScreen queues and confirms completed downloads via /drive/confirm/{id}",
+    shelfSource.includes("sort: sortBy") &&
+      shelfSource.includes(
+        "[activeSection, selectedCategory, debouncedQuery, sortBy]",
+      ),
+    "ShelfScreen sorts on the server so pagination follows the selected order",
   );
   assert.ok(
-    !shelfSource.includes("void dropConfirm"),
-    "Dead dropConfirm import removed from ShelfScreen",
+    shelfSource.includes("a.href = resolvedUrl") &&
+      !shelfSource.includes("FILE_TIMEOUT_MS") &&
+      !shelfSource.includes("resp.blob()"),
+    "ShelfScreen uses the native download manager without buffering or a file timeout",
+  );
+  assert.ok(
+    !shelfSource.includes("queueConfirm") &&
+      !shelfSource.includes("confirmDownload") &&
+      !shelfSource.includes("setQuotaBadge((prev)"),
+    "ShelfScreen no longer confirms downloads or guesses quota state on 429",
+  );
+  const demoSource = fs.readFileSync(path.join(SRC, "lib/demo.ts"), "utf8");
+  assert.ok(
+    demoSource.includes("Ticket creation is free") &&
+      demoSource.includes("/drive/claim/") &&
+      !demoSource.includes("/drive/confirm/"),
+    "Demo mode mirrors free tickets and proxy-side allowance claims",
   );
 
   // AdminScreen has debounced user search and custom confirmation dialog (no window.confirm)
@@ -379,7 +398,6 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
     "AuthScreen accepts @gmail.com/@googlemail.com and enforces 72-byte password cap",
   );
 
-  const demoSource = fs.readFileSync(path.join(SRC, "lib/demo.ts"), "utf8");
   for (const folder of [
     "MSCE Maneb",
     "MSCE Mock",
@@ -403,8 +421,10 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
   assert.ok(
     utilsSource.includes("compareShelfTitles") &&
       utilsSource.includes("LEADING_LETTER_RE") &&
-      shelfSource.includes("compareShelfTitles"),
-    "ShelfScreen sorts letter-leading titles ahead of digit/symbol-leading titles",
+      shelfSource.includes("sort: sortBy") &&
+      !shelfSource.includes("sortedItems") &&
+      !shelfSource.includes("isUsefulCategory"),
+    "ShelfScreen delegates sorting and category data to the backend",
   );
 });
 
