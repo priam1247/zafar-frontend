@@ -25,7 +25,6 @@ import {
   authGet,
   authGetMeta,
   authPostJSON,
-  fetchDownloadBlob,
   fetchSiteConfig,
   getApiBaseUrl,
   getRecentDownloads,
@@ -455,28 +454,15 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       }
 
       const filename = safePdfFilename(doc.name);
-      setDownloadStage("Downloading…");
-      // Fetch the bytes first so a 429/403/502 from the Worker becomes a toast
-      // with the real detail instead of a saved error page.
-      const blob = await fetchDownloadBlob(resolvedUrl, {
-        signal: controller.signal,
-        onProgress: (loaded, total) => {
-          if (total && total > 0) {
-            const pct = Math.min(100, Math.round((loaded / total) * 100));
-            setDownloadStage(`Downloading… ${pct}%`);
-          }
-        },
-      });
-
-      setDownloadStage("Saving…");
-      const objectUrl = URL.createObjectURL(blob);
+      setDownloadStage("Starting download…");
+      // Hand the signed URL to the browser so its native download manager
+      // streams the file without buffering the entire PDF in page memory.
       const a = document.createElement("a");
-      a.href = objectUrl;
+      a.href = resolvedUrl;
       a.download = filename;
       document.body.appendChild(a);
       a.click();
       a.remove();
-      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
 
       setDownloadStartedIds((prev) => {
         const next = new Set(prev);
@@ -489,7 +475,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
         category: doc.category || "",
         section: activeSection,
       });
-      showToast(`Download complete: ${cleanDisplayTitle(doc.name)}`);
+      showToast(`Download started: ${cleanDisplayTitle(doc.name)}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) {
         void refreshQuota();
