@@ -70,6 +70,27 @@ export type SiteConfig = {
   featured?: string[];
 };
 
+export type HomeSummarySection =
+  | "papers"
+  | "primary"
+  | "books"
+  | "notes"
+  | "marking-keys";
+
+export type HomeFeatured = {
+  id: string;
+  name: string;
+  section: HomeSummarySection;
+  category?: string | null;
+  size_bytes?: number | null;
+};
+
+export type HomeSummary = {
+  /** Unavailable sections are omitted by the API; do not interpret them as zero. */
+  sections: Partial<Record<HomeSummarySection, number>>;
+  featured: HomeFeatured[];
+};
+
 export type AdminRole = "owner" | "editor" | "viewer";
 
 export type AdminWhoami = {

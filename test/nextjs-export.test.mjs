@@ -301,11 +301,16 @@ test("Home landing uses live catalogue/config data and only links to real shelve
   );
   const apiSource = fs.readFileSync(path.join(SRC, "lib/api.ts"), "utf8");
   assert.ok(homeSource.includes('activeTab="home"') && homeSource.includes("Moni,"));
-  assert.ok(homeSource.includes("fetchSiteConfig()") && homeSource.includes("config?.featured"));
-  assert.ok(homeSource.includes("/drive/papers?") && homeSource.includes("authGetMeta"));
+  assert.ok(homeSource.includes('"/drive/summary"') && homeSource.includes("summary.featured"));
+  assert.ok(homeSource.includes("summary?.sections.papers") && homeSource.includes("summary?.sections.primary"));
   assert.ok(homeSource.includes("/dashboard?section=primary") && homeSource.includes("/marking-keys"));
-  assert.ok(apiSource.includes('export const HOME_ROUTE = "/home"'));
-  assert.ok(!homeSource.includes("subject count") && !homeSource.includes("thumb"));
+  assert.ok(apiSource.includes('export const HOME_ROUTE = "/home"') && apiSource.includes("HomeSummary"));
+  assert.ok(!homeSource.includes("home-search") && !homeSource.includes("SEARCH_SECTIONS"));
+  assert.ok(!homeSource.includes("/drive/papers?") && !homeSource.includes("thumb"));
+
+  const demoSource = fs.readFileSync(path.join(SRC, "lib/demo.ts"), "utf8");
+  assert.ok(demoSource.includes('pathname === "/drive/summary"'));
+  assert.ok(demoSource.includes("featuredIds.flatMap"));
 });
 
 test("Koyeb contract & audit quality safeguards hold in source", () => {
