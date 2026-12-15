@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   ArrowRight,
@@ -17,6 +17,7 @@ import { AppShell } from "./AppShell";
 import {
   authGet,
   fetchCurrentUserProfile,
+  fetchDriveThumbnailBlob,
   firstName,
   type HomeFeatured,
   type HomeSummary,
@@ -67,6 +68,93 @@ function countLabel(count: number | undefined, singular: string, plural = `${sin
 function materialCount(count: number | undefined): string {
   const label = countLabel(count, "material");
   return label ? ` · ${label}` : "";
+}
+
+function FeaturedThumbnail({ doc, Icon }: { doc: HomeFeatured; Icon: typeof BookOpen }) {
+  const containerRef = useRef<HTMLDivElement>(null);
+  const objectUrlRef = useRef<string | null>(null);
+  const [objectUrl, setObjectUrl] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
+  const [loading, setLoading] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    let started = false;
+    let observer: IntersectionObserver | null = null;
+    const controller = new AbortController();
+
+    const loadPreview = () => {
+      if (started) return;
+      started = true;
+      setLoading(true);
+      void fetchDriveThumbnailBlob(doc.id, doc.section, controller.signal)
+        .then((blob) => {
+          if (!active) return;
+          const url = URL.createObjectURL(blob);
+          objectUrlRef.current = url;
+          setObjectUrl(url);
+        })
+        .catch(() => {
+          if (active && !controller.signal.aborted) setFailed(true);
+        })
+        .finally(() => {
+          if (active) setLoading(false);
+        });
+    };
+
+    const target = containerRef.current;
+    if (target && typeof IntersectionObserver !== "undefined") {
+      observer = new IntersectionObserver(
+        (entries) => {
+          if (entries.some((entry) => entry.isIntersecting)) {
+            observer?.disconnect();
+            loadPreview();
+          }
+        },
+        { rootMargin: "180px" },
+      );
+      observer.observe(target);
+    } else {
+      loadPreview();
+    }
+
+    return () => {
+      active = false;
+      observer?.disconnect();
+      controller.abort();
+      if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+      objectUrlRef.current = null;
+    };
+  }, [doc.id, doc.section]);
+
+  const handleImageError = () => {
+    if (objectUrlRef.current) URL.revokeObjectURL(objectUrlRef.current);
+    objectUrlRef.current = null;
+    setObjectUrl(null);
+    setFailed(true);
+  };
+
+  return (
+    <div className="home-featured-preview" ref={containerRef} aria-busy={loading}>
+      {objectUrl && !failed ? (
+        <img
+          src={objectUrl}
+          alt={`First-page preview of ${doc.name}`}
+          loading="lazy"
+          decoding="async"
+          onError={handleImageError}
+        />
+      ) : (
+        <span
+          className="home-featured-placeholder"
+          role="img"
+          aria-label={failed ? "Preview unavailable" : "Loading resource preview"}
+        >
+          {loading ? <LoaderCircle className="home-spinner" size={22} /> : <Icon size={24} aria-hidden="true" />}
+        </span>
+      )}
+    </div>
+  );
 }
 
 export function HomeScreen() {
@@ -183,7 +271,7 @@ export function HomeScreen() {
                 const Icon = info.icon;
                 return (
                   <Link className="home-featured-card" href={featuredHref(doc)} key={`${doc.section}-${doc.id}`}>
-                    <span className="home-featured-icon"><Icon size={21} aria-hidden="true" /></span>
+                    <FeaturedThumbnail doc={doc} Icon={Icon} />
                     <span className="home-featured-name">{doc.name}</span>
                     <span className="home-featured-meta">{info.label}{doc.category ? ` · ${doc.category}` : ""}</span>
                     <span className="home-featured-open">Open resource <ArrowRight size={15} aria-hidden="true" /></span>

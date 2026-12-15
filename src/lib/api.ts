@@ -565,6 +565,10 @@ export async function fetchWithTimeout(
   timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<Response> {
   const controller = new AbortController();
+  const callerSignal = options.signal;
+  const abortFromCaller = () => controller.abort(callerSignal?.reason);
+  if (callerSignal?.aborted) abortFromCaller();
+  else callerSignal?.addEventListener("abort", abortFromCaller, { once: true });
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   try {
     return await fetch(url, {
@@ -572,6 +576,7 @@ export async function fetchWithTimeout(
       signal: controller.signal,
     });
   } catch (err) {
+    if (callerSignal?.aborted) throw err;
     if (err && typeof err === "object" && (err as { name?: string }).name === "AbortError") {
       throw new ApiError(
         "This is taking too long. Check your connection and try again.",
@@ -581,6 +586,7 @@ export async function fetchWithTimeout(
     throw err;
   } finally {
     clearTimeout(timer);
+    callerSignal?.removeEventListener("abort", abortFromCaller);
   }
 }
 
@@ -1106,6 +1112,64 @@ export async function authGet<T = unknown>(
     if (res.status === 401) handleUnauthorized();
     return parseJsonResponse<T>(res);
   }, opts);
+}
+
+/** Fetch an authenticated, cached JPEG page preview for one library PDF. */
+export async function fetchDriveThumbnailBlob(
+  fileId: string,
+  section: HomeSummarySection,
+  signal?: AbortSignal,
+): Promise<Blob> {
+  const token = getToken();
+  if (!token) handleUnauthorized();
+
+  const params = new URLSearchParams({ section });
+  const path = `/drive/thumbnail/${encodeURIComponent(fileId)}?${params.toString()}`;
+  const res = await apiFetchRaw(
+    path,
+    {
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: "image/jpeg",
+      },
+      signal,
+    },
+    LIST_TIMEOUT_MS,
+  );
+  if (res.status === 401) handleUnauthorized();
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw apiErrorFromResponse(res, data);
+  }
+
+  const contentType = (res.headers.get("Content-Type") || "")
+    .split(";")[0]
+    .trim()
+    .toLowerCase();
+  if (contentType !== "image/jpeg") {
+    throw new ApiError("The preview response was not a JPEG image.", {
+      status: 502,
+      code: "thumbnail_invalid_response",
+      hasDetail: true,
+    });
+  }
+  const contentLength = Number(res.headers.get("Content-Length"));
+  if (Number.isFinite(contentLength) && contentLength > 1_000_000) {
+    throw new ApiError("The preview was larger than expected.", {
+      status: 502,
+      code: "thumbnail_too_large",
+      hasDetail: true,
+    });
+  }
+  const blob = await res.blob();
+  if (!blob.size || blob.size > 1_000_000) {
+    throw new ApiError("The preview was empty or larger than expected.", {
+      status: 502,
+      code: "thumbnail_invalid_size",
+      hasDetail: true,
+    });
+  }
+  return blob;
 }
 
 export async function authGetMeta<T = unknown>(
