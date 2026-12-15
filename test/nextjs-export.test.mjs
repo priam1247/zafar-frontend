@@ -139,6 +139,7 @@ test("Domain root (/) and Auth pages (Login, Sign Up, Verify Email) render real 
     "web/index.html must not be a Next.js redirect error shell",
   );
   assert.doesNotMatch(rootHtml, /class="toast"/, "the static shell must not paint an empty toast pill");
+  assert.doesNotMatch(rootHtml, /PHUNZIRA|ghost-word/, "the auth shell must not include the legacy decorative watermark");
   assert.ok(
     rootHtml.includes("Login") && rootHtml.includes("Continue with Google"),
     "web/index.html renders the Login landing screen directly",
@@ -393,21 +394,25 @@ test("Mobile viewport and functional audit regressions are guarded", () => {
   assert.ok(shelf.includes("a.href = resolvedUrl") && shelf.includes("a.download = filename"));
   assert.ok(!shelf.includes("URL.createObjectURL(blob)"));
   assert.ok(auth.includes('host === "localhost"') && auth.includes('enterKeyHint={isLogin ? "done" : "next"}'));
+  assert.ok(auth.includes('import("./LegalModal")') && !auth.includes('import { LegalModal'));
   assert.ok(auth.includes("await resendThenOpenVerification") && auth.includes("inert={googlePending}"));
   assert.ok(verify.includes("if (!ready)"));
   assert.ok(admin.includes("panelLoadSeqRef") && !admin.includes('a.target = "_blank"'));
   assert.ok(admin.includes("ref={active ? activeAdminTabRef : null}"));
-  assert.ok(toast.includes("AnimatePresence") && toast.includes("visible && message.trim()"));
+  assert.ok(toast.includes("visible && message.trim()") && !toast.includes("motion/react"));
   assert.ok(toast.includes("if (!msg.trim()) return;"));
 });
 
 test("Auth forms keep the PR #64 hero visible and scroll long forms inside the sheet", () => {
   const authSource = fs.readFileSync(path.join(SRC, "components/AuthScreen.tsx"), "utf8");
   const heroSource = fs.readFileSync(path.join(SRC, "components/HeroHeader.tsx"), "utf8");
+  const phoneShell = fs.readFileSync(path.join(SRC, "components/PhoneShell.tsx"), "utf8");
   const css = fs.readFileSync(path.join(SRC, "app/globals.css"), "utf8");
   assert.ok(authSource.includes('className="auth-viewport"') && authSource.includes("auth-signup-panel"));
   assert.ok(authSource.includes('title={isLogin ? "Login" : "Sign Up"}'));
   assert.ok(authSource.includes("priority") && heroSource.includes('priority ? "eager"') && heroSource.includes('priority ? "high"'));
+  assert.ok(!phoneShell.includes("ghost-word") && !css.includes(".ghost-word"));
+  assert.ok(!css.includes("feTurbulence") && css.includes("@keyframes toast-enter"));
   assert.ok(css.includes(".auth-viewport > .panel") && css.includes("overflow-y: auto"));
   const authPanelCss = css.match(/\.auth-viewport > \.panel\s*\{([^}]*)\}/)?.[1] || "";
   assert.match(authPanelCss, /margin-top:\s*0;/);

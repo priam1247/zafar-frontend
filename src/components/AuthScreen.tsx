@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { CircleCheck, Mail } from "lucide-react";
@@ -15,7 +16,7 @@ import {
   TextField,
   strengthScore,
 } from "./AuthFields";
-import { LegalModal, type LegalDocKind } from "./LegalModal";
+import type { LegalDocKind } from "./LegalModal";
 import { useToast } from "./ToastProvider";
 import {
   ApiError,
@@ -78,6 +79,12 @@ declare global {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const USERNAME_RE = /^[a-zA-Z0-9_]+$/;
 const GMAIL_RE = /@(?:gmail|googlemail)\.com$/i;
+
+// Keep the motion-heavy legal document modal out of the initial login bundle.
+const LegalModal = dynamic(
+  () => import("./LegalModal").then((module) => module.LegalModal),
+  { ssr: false, loading: () => null },
+);
 
 /**
  * The shared Login / Sign Up screen — the Study Malawi blueprint
