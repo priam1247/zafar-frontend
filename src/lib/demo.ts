@@ -2,14 +2,17 @@
  * Built-in `?demo=1` sandbox for local previewing without an account or network.
  * Mirrors `server.js` from the original repo:
  *  - Activated ONLY when `?demo=1` is passed on localhost / `.e2b.app` preview
- *    hosts, or when a `demo.*` token is currently active.
+ *    hosts, AND only while a `demo.*` token is active on such a host.
+ *  - On any other host (including production) demo mode is unreachable: the
+ *    `?demo=1` parameter is ignored and any lingering `demo.*` token is purged,
+ *    so a real student can never land in the fake-data sandbox.
  *  - Never overrides a real JWT token, and stands down immediately on Sign Out
  *    or `?switch=1`.
  *  - Enforces the exact 4 daily quota buckets (papers: 10, books: 3, notes: 3,
  *    marking_keys: 10) on a UTC calendar day.
  */
 
-import { compareShelfTitles } from "./utils";
+import { compareShelfTitles, secondsUntilUtcMidnight } from "./utils";
 
 const TOKEN_KEY = "zafar_token";
 const ME_KEY = "zafar_me";
@@ -58,6 +61,10 @@ export function isDemoToken(token?: string | null): boolean {
 
 export function isDemoMode(): boolean {
   if (typeof window === "undefined") return false;
+  if (!isDemoHostAllowed()) {
+    purgeDemoToken();
+    return false;
+  }
   initDemoFromLocation();
   try {
     const existing =
@@ -69,7 +76,12 @@ export function isDemoMode(): boolean {
   }
 }
 
-function isPreviewOrLocalHost(): boolean {
+/**
+ * Demo mode exists for local previews only. Production domains answer false,
+ * which keeps every demo entry point (URL flag, stored token, direct request)
+ * closed to real students.
+ */
+export function isDemoHostAllowed(): boolean {
   if (typeof window === "undefined") return false;
   const h = window.location.hostname;
   return (
@@ -81,8 +93,28 @@ function isPreviewOrLocalHost(): boolean {
   );
 }
 
+/** Remove any `demo.*` token from storage so a disallowed host falls back to logged-out. */
+export function purgeDemoToken(): void {
+  if (typeof window === "undefined") return;
+  try {
+    if (isDemoToken(window.localStorage.getItem(TOKEN_KEY))) {
+      window.localStorage.removeItem(TOKEN_KEY);
+    }
+    if (isDemoToken(window.sessionStorage.getItem(TOKEN_KEY))) {
+      window.sessionStorage.removeItem(TOKEN_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function initDemoFromLocation(): boolean {
   if (typeof window === "undefined") return false;
+  if (!isDemoHostAllowed()) {
+    // Never activate — and actively clear — demo mode outside local/preview hosts.
+    purgeDemoToken();
+    return false;
+  }
   const search = window.location.search;
   if (lastCheckedSearch === search) {
     try {
@@ -100,7 +132,7 @@ export function initDemoFromLocation(): boolean {
     clearDemoSession();
     return false;
   }
-  if (params.get("demo") === "1" && isPreviewOrLocalHost()) {
+  if (params.get("demo") === "1" && isDemoHostAllowed()) {
     try {
       const existing =
         window.localStorage.getItem(TOKEN_KEY) ||
@@ -345,6 +377,14 @@ export async function handleDemoRequest(
   pathWithQuery: string,
   options?: RequestInit,
 ): Promise<Response> {
+  if (!isDemoHostAllowed()) {
+    // Defense in depth: even a direct call can never serve fake library data in production.
+    return jsonResponse(
+      403,
+      { detail: "Demo mode is not available on this site." },
+      { "X-Error-Code": "demo_unavailable" },
+    );
+  }
   ensureDocs();
   const url = new URL(pathWithQuery, "https://demo.studymw.local");
   const pathname = url.pathname;
@@ -524,16 +564,7 @@ export async function handleDemoRequest(
     const usedKey = `${bucket}_downloaded_today`;
     const currentLeft = Number(quota[leftKey] ?? 0);
     if (currentLeft <= 0) {
-      const now = new Date();
-      const nextUtcMidnight = Date.UTC(
-        now.getUTCFullYear(),
-        now.getUTCMonth(),
-        now.getUTCDate() + 1,
-      );
-      const retryAfter = Math.max(
-        1,
-        Math.ceil((nextUtcMidnight - now.getTime()) / 1000),
-      );
+      const retryAfter = secondsUntilUtcMidnight();
       return jsonResponse(
         429,
         { detail: "Daily download limit reached" },

@@ -118,6 +118,8 @@ export class ApiError extends Error {
   code?: string;
   retryAfter?: number;
   timeout?: boolean;
+  /** True when the server sent a student-safe `detail` string we may show. */
+  hasDetail?: boolean;
 
   constructor(
     message: string,
@@ -126,6 +128,7 @@ export class ApiError extends Error {
       code?: string | null;
       retryAfter?: number;
       timeout?: boolean;
+      hasDetail?: boolean;
     } = {},
   ) {
     super(message);
@@ -136,6 +139,7 @@ export class ApiError extends Error {
       this.retryAfter = opts.retryAfter;
     }
     if (opts.timeout) this.timeout = true;
+    if (opts.hasDetail) this.hasDetail = true;
   }
 }
 
@@ -424,6 +428,13 @@ export function clearRecentDownloads() {
 
 /* ---------- Error & HTTP Transport ---------- */
 
+function extractDetailString(data: unknown): string | null {
+  if (!data || typeof data !== "object") return null;
+  const detail = (data as { detail?: unknown }).detail;
+  if (typeof detail === "string" && detail.trim()) return detail.trim();
+  return null;
+}
+
 export function extractErrorMessage(data: unknown): string {
   if (!data || typeof data !== "object") return "Request failed";
   const detail = (data as { detail?: unknown }).detail;
@@ -449,10 +460,29 @@ export function safeMessage(err: unknown, fallback: string): string {
   if (!err) return fallback;
   if (err instanceof ApiError) {
     if (err.timeout) return err.message;
-    if (!err.status || err.status >= 500) return fallback;
+    if (!err.status) {
+      return err.hasDetail && err.message ? err.message : fallback;
+    }
+    if (err.status >= 500) {
+      // The download Worker and API now send structured `{detail, code}` errors
+      // whose `detail` is written for students ("Link expired — request a fresh
+      // one", "This file is too large…"). Surface those; keep the generic copy
+      // for bare gateway/HTML 5xx pages that carry no detail.
+      return err.hasDetail && err.message ? err.message : fallback;
+    }
     return err.message || fallback;
   }
   return fallback;
+}
+
+/** True when a 429 means today's download allowance is spent. */
+export function isDailyLimitError(err: unknown): boolean {
+  if (!(err instanceof ApiError) || err.status !== 429) return false;
+  if (err.code === "limit_reached") return true;
+  // The Cloudflare download proxy forwards the backend's X-Error-Code header,
+  // but its CORS policy does not expose it to browser JS. Its JSON body still
+  // says "Daily download limit reached", so recognise that text too.
+  return /daily (?:download )?limit reached/i.test(err.message || "");
 }
 
 export function friendlyAuthError(err: unknown): string {
@@ -544,19 +574,150 @@ async function apiFetchRaw(
   return fetchWithTimeout(`${getApiBaseUrl()}${path}`, options, timeoutMs);
 }
 
+function apiErrorFromResponse(res: Response, data: unknown): ApiError {
+  const retryRaw = res.headers?.get?.("Retry-After");
+  const retry = retryRaw ? Number(retryRaw) : undefined;
+  const bodyCode =
+    data && typeof data === "object"
+      ? (data as { code?: unknown }).code
+      : undefined;
+  const code =
+    res.headers?.get?.("X-Error-Code") ||
+    (typeof bodyCode === "string" && bodyCode ? bodyCode : null);
+  const detail = extractDetailString(data);
+  return new ApiError(detail ?? extractErrorMessage(data), {
+    status: res.status,
+    code,
+    retryAfter: retry,
+    hasDetail: detail !== null,
+  });
+}
+
 async function parseJsonResponse<T>(res: Response): Promise<T> {
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) {
-    const retryRaw = res.headers?.get?.("Retry-After");
-    const retry = retryRaw ? Number(retryRaw) : undefined;
-    const code = res.headers?.get?.("X-Error-Code");
-    throw new ApiError(extractErrorMessage(data), {
-      status: res.status,
-      code,
-      retryAfter: retry,
+  if (!res.ok) throw apiErrorFromResponse(res, data);
+  return data as T;
+}
+
+/** Decode a `data:` URI (demo mode's generated sample PDF) into a Blob. */
+function dataUriToBlob(url: string): Blob {
+  const comma = url.indexOf(",");
+  if (comma === -1) {
+    throw new ApiError("The file came back empty. Please try again.", {
+      status: 502,
+      hasDetail: true,
     });
   }
-  return data as T;
+  const meta = url.slice(5, comma);
+  const payload = url.slice(comma + 1);
+  const type = meta.split(";")[0] || "application/pdf";
+  try {
+    if (/;base64/i.test(meta)) {
+      const binary = atob(payload);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i += 1) {
+        bytes[i] = binary.charCodeAt(i);
+      }
+      return new Blob([bytes], { type });
+    }
+    return new Blob([decodeURIComponent(payload)], { type });
+  } catch {
+    throw new ApiError("The file came back unreadable. Please try again.", {
+      status: 502,
+      hasDetail: true,
+    });
+  }
+}
+
+/**
+ * Download a signed proxy URL with `fetch` instead of handing it to an
+ * `<a>` click. The browser only receives bytes after the response is checked:
+ * a 429/403/502 from the Worker becomes an ApiError (with the real `detail`
+ * and `code`) so the screen can toast it, instead of saving an error page or
+ * JSON body as a PDF file.
+ */
+export async function fetchDownloadBlob(
+  url: string,
+  opts?: {
+    onProgress?: (loaded: number, total: number | null) => void;
+    signal?: AbortSignal;
+  },
+): Promise<Blob> {
+  // Demo mode returns a generated sample as a data: URI — decode it directly
+  // instead of round-tripping through fetch().
+  if (url.startsWith("data:")) {
+    const blob = dataUriToBlob(url);
+    opts?.onProgress?.(blob.size, blob.size);
+    return blob;
+  }
+
+  let res: Response;
+  try {
+    res = await fetch(url, { method: "GET", signal: opts?.signal });
+  } catch (err) {
+    if (err && typeof err === "object" && (err as { name?: string }).name === "AbortError") {
+      throw new ApiError(
+        "This is taking too long. Check your connection and try again.",
+        { status: 0, timeout: true },
+      );
+    }
+    throw err;
+  }
+
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw apiErrorFromResponse(res, data);
+  }
+
+  const rawType = (res.headers?.get?.("Content-Type") || "").split(";")[0].trim();
+  const contentType = rawType.toLowerCase();
+  // Defense in depth: the Worker follows Drive's virus-scan interstitial, but
+  // if an HTML page still arrives it must never be saved as a .pdf.
+  if (contentType === "text/html") {
+    throw new ApiError(
+      "This file is too large for the public download path. Please report it so it can be served directly.",
+      { status: 502, code: "file_too_large", hasDetail: true },
+    );
+  }
+
+  const totalRaw = res.headers?.get?.("Content-Length");
+  const totalNum = totalRaw ? Number(totalRaw) : NaN;
+  const total = Number.isFinite(totalNum) && totalNum > 0 ? totalNum : null;
+  const onProgress = opts?.onProgress;
+  const blobType =
+    rawType && contentType !== "application/octet-stream" ? rawType : "application/pdf";
+
+  if (!onProgress || !res.body || typeof res.body.getReader !== "function") {
+    const blob = await res.blob();
+    if (blob.size === 0) {
+      throw new ApiError("The file came back empty. Please try again.", {
+        status: 502,
+        hasDetail: true,
+      });
+    }
+    onProgress?.(blob.size, total ?? blob.size);
+    return blob;
+  }
+
+  const reader = res.body.getReader();
+  const chunks: BlobPart[] = [];
+  let loaded = 0;
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) break;
+    if (value && value.byteLength) {
+      chunks.push(value);
+      loaded += value.byteLength;
+      onProgress(loaded, total);
+    }
+  }
+  if (loaded === 0) {
+    throw new ApiError("The file came back empty. Please try again.", {
+      status: 502,
+      hasDetail: true,
+    });
+  }
+  return new Blob(chunks, { type: blobType });
 }
 
 function isRetryable(err: unknown): boolean {

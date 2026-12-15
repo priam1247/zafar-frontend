@@ -14,7 +14,7 @@ next change to either side does not have to guess.
 POST /auth/google
 {"credential": "<Google ID token — a signed JWT from Google Identity Services>"}
 
-200 {"access_token": "<Zafar JWT>", "token_type": "bearer"}
+200 {"access_token": "<Study Malawi JWT>", "token_type": "bearer"}
 ```
 
 `credential` is the only field, and the only thing the browser sends. There is
@@ -29,8 +29,8 @@ one `/auth/login` issues, which is why nothing else in the app had to change.
 | Status | `X-Error-Code` | Meaning | What the student reads |
 | --- | --- | --- | --- |
 | 401 | `google_invalid_token` | signature / `aud` / `iss` / `exp` failed, or `email_verified` is not `true` | "Google couldn't confirm that account. Try again, or use your email." |
-| 403 | `google_email_unsupported` | the address is not `@gmail.com` | "StudyMW works with Gmail addresses. Sign in with your @gmail.com Google account." |
-| 503 | `google_account_unavailable` | the row could not be created (a race lost twice) | "Google signed you in, but StudyMW couldn't finish setting up the account. Try again in a moment." |
+| 403 | `google_email_unsupported` | the address is not `@gmail.com` | "Study Malawi works with Gmail addresses. Sign in with your @gmail.com Google account." |
+| 503 | `google_account_unavailable` | the row could not be created (a race lost twice) | "Google signed you in, but Study Malawi couldn't finish setting up the account. Try again in a moment." |
 | 503 | `google_not_configured` | `GOOGLE_CLIENT_ID` is empty on that deployment | "Google sign-in isn't switched on yet. Use your email and password." |
 | 429 | — | more than 10 tries a minute for one account | the API's own sentence, which is written for a student |
 

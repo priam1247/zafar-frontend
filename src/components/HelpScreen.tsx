@@ -31,7 +31,7 @@ const FAQ_ITEMS: Array<{ id: string; q: string; a: string }> = [
   {
     id: "interrupted",
     q: "What happens if my network drops mid-download?",
-    a: "The browser's download manager handles the transfer. If your connection drops, retry or resume the same download when your browser supports it; the proxy charges the daily allowance once when the transfer starts, not when a ticket is requested.",
+    a: "The file is checked before it is saved, so a dropped connection shows a message instead of saving a broken file. Tap Download again when you are back online — the daily allowance is charged once when the transfer starts, not when a ticket is requested.",
   },
   {
     id: "gmail",

@@ -392,10 +392,10 @@ export function SettingsScreen() {
           <section className="card">
             <div className="row-between" style={{ alignItems: "flex-start" }}>
               <div style={{ minWidth: 0 }}>
-                <h2>Download starts on this device ({recent.length})</h2>
+                <h2>Downloads on this device ({recent.length})</h2>
                 <p className="hint">
-                  Stored privately after handing each file to your browser; the
-                  download manager tracks when it finishes.
+                  Stored privately on this device each time a download
+                  finishes here.
                 </p>
               </div>
               {recent.length > 0 && (

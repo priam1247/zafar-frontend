@@ -73,6 +73,16 @@ export function waitPhrase(seconds?: number | null): string {
     : daysText;
 }
 
+/** Seconds until the next UTC midnight (02:00 Malawi time), when allowances reset. */
+export function secondsUntilUtcMidnight(now: Date = new Date()): number {
+  const nextMidnight = Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate() + 1,
+  );
+  return Math.max(1, Math.ceil((nextMidnight - now.getTime()) / 1000));
+}
+
 /** Format numeric count with grouping ("1,187"). */
 export function groupCount(n: number): string {
   try {

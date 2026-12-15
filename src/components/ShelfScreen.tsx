@@ -25,15 +25,23 @@ import {
   authGet,
   authGetMeta,
   authPostJSON,
+  fetchDownloadBlob,
   fetchSiteConfig,
   getApiBaseUrl,
   getRecentDownloads,
+  isDailyLimitError,
   readQuotaBucket,
   recordDownload,
   safeMessage,
 } from "@/lib/api";
 import { isDemoMode } from "@/lib/demo";
-import { cn, formatSize, groupCount, waitPhrase } from "@/lib/utils";
+import {
+  cn,
+  formatSize,
+  groupCount,
+  secondsUntilUtcMidnight,
+  waitPhrase,
+} from "@/lib/utils";
 
 const PAGE_SIZE = 200;
 
@@ -52,7 +60,7 @@ function cleanDisplayTitle(name: string): string {
 }
 
 function safePdfFilename(name: string): string {
-  const base = name.replace(/[\\/:*?"<>|]+/g, "-").trim() || "StudyMalawi-Document";
+  const base = name.replace(/[\\/:*?"<>|]+/g, "-").trim() || "Study Malawi Document";
   return /\.pdf$/i.test(base) ? base : `${base}.pdf`;
 }
 
@@ -392,6 +400,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       if (!ticket?.url) {
         throw new ApiError("Download could not start — try again.", {
           status: 502,
+          hasDetail: true,
         });
       }
 
@@ -413,15 +422,28 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       }
 
       const filename = safePdfFilename(doc.name);
-      setDownloadStage("Starting download…");
+      setDownloadStage("Downloading…");
+      // Fetch the bytes first so a 429/403/502 from the Worker becomes a toast
+      // with the real detail instead of a saved error page.
+      const blob = await fetchDownloadBlob(resolvedUrl, {
+        onProgress: (loaded, total) => {
+          if (total && total > 0) {
+            const pct = Math.min(100, Math.round((loaded / total) * 100));
+            setDownloadStage(`Downloading… ${pct}%`);
+          }
+        },
+      });
+
+      setDownloadStage("Saving…");
+      const objectUrl = URL.createObjectURL(blob);
       const a = document.createElement("a");
-      a.href = resolvedUrl;
+      a.href = objectUrl;
       a.download = filename;
       document.body.appendChild(a);
       a.click();
       a.remove();
+      window.setTimeout(() => URL.revokeObjectURL(objectUrl), 60000);
 
-      // The browser owns the transfer now; the page cannot observe when its download manager finishes.
       setDownloadStartedIds((prev) => {
         const next = new Set(prev);
         next.add(String(doc.id));
@@ -433,13 +455,17 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
         category: doc.category || "",
         section: activeSection,
       });
-      showToast(`Download started: ${cleanDisplayTitle(doc.name)}`);
+      showToast(`Download complete: ${cleanDisplayTitle(doc.name)}`);
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) {
         void refreshQuota();
-        const wait = waitPhrase(err.retryAfter);
+        const daily = isDailyLimitError(err);
+        // The Worker's CORS policy does not expose Retry-After, so fall back
+        // to the known reset time (02:00 Malawi time / UTC midnight).
+        const retryAfter = err.retryAfter ?? (daily ? secondsUntilUtcMidnight() : undefined);
+        const wait = waitPhrase(retryAfter);
         showToast(
-          err.code === "limit_reached"
+          daily
             ? wait
               ? `Daily allowance reached. Try again in ${wait}.`
               : "Daily allowance reached."

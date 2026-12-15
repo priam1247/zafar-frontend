@@ -79,7 +79,9 @@ function describeAdminError(err: unknown): string {
       return "Could not reach the server. Check your connection and try again.";
     }
     if (err.status >= 500) {
-      return "The API failed on its side. Try again in a moment.";
+      return err.hasDetail && err.message
+        ? err.message
+        : "The API failed on its side. Try again in a moment.";
     }
     return safeMessage(err, "That request did not work.");
   }
@@ -486,7 +488,7 @@ export function AdminScreen() {
       if (r.data?.url) {
         const a = document.createElement("a");
         a.href = r.data.url;
-        a.download = `studymw-${kind}-${new Date().toISOString().slice(0, 10)}.csv`;
+        a.download = `study-malawi-${kind}-${new Date().toISOString().slice(0, 10)}.csv`;
         a.rel = "noopener noreferrer";
         a.target = "_blank";
         document.body.appendChild(a);
