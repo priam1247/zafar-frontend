@@ -2,15 +2,6 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import {
-  Download,
-  FileText,
-  Inbox,
-  RefreshCw,
-  Search,
-  SearchX,
-  X,
-} from "lucide-react";
 import { AppShell, type NavTabId, type QuotaBadgeState } from "./AppShell";
 import { useToast } from "./ToastProvider";
 import {
@@ -520,8 +511,6 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
     setDebouncedQuery("");
   }
 
-  const hasFilters = Boolean(debouncedQuery || selectedCategory);
-
   return (
     <AppShell
       activeTab={navTab}
@@ -531,20 +520,72 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
     >
       {/* Honest Exhausted-Bucket Notice */}
       {quotaBadge && quotaBadge.left <= 0 && (
-        <div role="status" className="banner warn">
-          <strong>
+        <div
+          role="status"
+          className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3.5 text-xs leading-relaxed text-amber-950"
+        >
+          <p className="font-bold">
             You&apos;ve used today&apos;s {meta.emptyNoun} allowance
-          </strong>
-          <p style={{ margin: "4px 0 0" }}>
+          </p>
+          <p className="mt-1 text-amber-900/90">
             {spareSummary ||
               "Your allowance resets automatically at 02:00 Malawi time (00:00 UTC)."}
           </p>
         </div>
       )}
 
-      {/* Search bar */}
-      <div className="dash-search">
-        <Search size={18} strokeWidth={1.9} aria-hidden="true" />
+      {/* Secondary vs Primary Segmented Switch (Past Papers shelf only) */}
+      {variant === "papers" && (
+        <div
+          role="group"
+          aria-label="Choose education level"
+          className="mb-4 grid grid-cols-2 gap-1.5 rounded-full border border-line bg-field p-1 sm:max-w-[380px]"
+        >
+          <button
+            type="button"
+            aria-pressed={paperLevel === "papers"}
+            onClick={() => selectPaperLevel("papers")}
+            className={cn(
+              "rounded-full py-2 text-xs font-semibold transition",
+              paperLevel === "papers"
+                ? "bg-linear-to-r from-brand-900 to-brand-500 text-white shadow-sm"
+                : "text-neutral-600 hover:text-neutral-900",
+            )}
+          >
+            Secondary (MSCE &amp; JCE)
+          </button>
+          <button
+            type="button"
+            aria-pressed={paperLevel === "primary"}
+            onClick={() => selectPaperLevel("primary")}
+            className={cn(
+              "rounded-full py-2 text-xs font-semibold transition",
+              paperLevel === "primary"
+                ? "bg-linear-to-r from-brand-900 to-brand-500 text-white shadow-sm"
+                : "text-neutral-600 hover:text-neutral-900",
+            )}
+          >
+            Primary (PSLC)
+          </button>
+        </div>
+      )}
+
+      {/* Search Bar */}
+      <div className="relative">
+        <svg
+          className="pointer-events-none absolute left-4 top-1/2 h-4 w-4 -translate-y-1/2 text-neutral-400"
+          fill="none"
+          viewBox="0 0 24 24"
+          stroke="currentColor"
+          strokeWidth={2}
+          aria-hidden="true"
+        >
+          <path
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            d="M21 21l-5.197-5.197m0 0A7.5 7.5 0 105.196 5.196a7.5 7.5 0 0010.607 10.607z"
+          />
+        </svg>
         <input
           ref={searchInputRef}
           type="search"
@@ -553,57 +594,37 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
           placeholder={meta.searchPlaceholder}
           aria-label={meta.searchPlaceholder}
           enterKeyHint="search"
+          className="h-12 w-full rounded-2xl border border-line bg-field pl-11 pr-10 text-[16px] text-neutral-900 placeholder:text-neutral-400 transition focus:border-brand-700 focus:bg-white focus:outline-none sm:text-sm"
         />
         {searchInput && (
           <button
             type="button"
             onClick={() => setSearchInput("")}
             aria-label="Clear search"
-            className="clear-x"
+            className="absolute right-2.5 top-1/2 flex h-7 w-7 -translate-y-1/2 items-center justify-center rounded-full bg-neutral-200/80 text-xs text-neutral-600 hover:bg-neutral-300"
           >
-            <X size={14} strokeWidth={2.2} aria-hidden="true" />
+            ✕
           </button>
         )}
       </div>
 
-      {/* Secondary vs Primary underline tabs (Past Papers shelf only) */}
-      {variant === "papers" && (
-        <div
-          role="group"
-          aria-label="Choose education level"
-          className="dash-tabs scroll shelf-level-tabs"
-        >
-          <button
-            type="button"
-            aria-pressed={paperLevel === "papers"}
-            className={paperLevel === "papers" ? "on" : ""}
-            onClick={() => selectPaperLevel("papers")}
-          >
-            Secondary (MSCE &amp; JCE)
-          </button>
-          <button
-            type="button"
-            aria-pressed={paperLevel === "primary"}
-            className={paperLevel === "primary" ? "on" : ""}
-            onClick={() => selectPaperLevel("primary")}
-          >
-            Primary (PSLC)
-          </button>
-        </div>
-      )}
-
-      {/* Category filter chips */}
+      {/* Category Filter Strip */}
       {categories.length > 0 && (
         <div
           role="region"
           aria-label={meta.filterHeading}
-          className="chip-row flush"
+          className="no-scrollbar -mx-4 mt-3.5 flex items-center gap-2 overflow-x-auto px-4 pb-1 sm:mx-0 sm:flex-wrap sm:px-0"
         >
           <button
             type="button"
             aria-pressed={selectedCategory === ""}
             onClick={() => setSelectedCategory("")}
-            className={cn("chip", selectedCategory === "" && "on")}
+            className={cn(
+              "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
+              selectedCategory === ""
+                ? "border-transparent bg-linear-to-r from-brand-900 to-brand-500 text-white shadow-sm"
+                : "border-line bg-field text-neutral-700 hover:border-brand-700/40 hover:bg-white",
+            )}
           >
             All
           </button>
@@ -615,7 +636,12 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
                 type="button"
                 aria-pressed={active}
                 onClick={() => setSelectedCategory(active ? "" : cat)}
-                className={cn("chip", active && "on")}
+                className={cn(
+                  "shrink-0 rounded-full border px-3.5 py-1.5 text-xs font-semibold transition",
+                  active
+                    ? "border-transparent bg-linear-to-r from-brand-900 to-brand-500 text-white shadow-sm"
+                    : "border-line bg-field text-neutral-700 hover:border-brand-700/40 hover:bg-white",
+                )}
               >
                 {formatCategoryLabel(cat)}
               </button>
@@ -624,9 +650,9 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
         </div>
       )}
 
-      {/* Results count + sort selector */}
-      <div className="result-bar">
-        <span className="result-count" aria-live="polite">
+      {/* Results Count + Sort Selector */}
+      <div className="mt-4 flex items-center justify-between gap-3">
+        <span className="text-xs text-neutral-500">
           {loading ? (
             slowLoading ? (
               "Waking up the library catalogue — hang tight…"
@@ -637,14 +663,16 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
             "—"
           ) : totalCount !== null ? (
             <>
-              <strong>{groupCount(totalCount)}</strong>{" "}
+              <strong className="font-semibold text-neutral-800">
+                {groupCount(totalCount)}
+              </strong>{" "}
               {totalCount === 1
                 ? meta.emptyNoun.replace(/s$/, "")
                 : meta.emptyNoun}
             </>
           ) : (
             <>
-              <strong>
+              <strong className="font-semibold text-neutral-800">
                 {groupCount(items.length)}
                 {hasMore ? "+" : ""}
               </strong>{" "}
@@ -657,7 +685,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
           value={sortBy}
           onChange={(e) => setSortBy(e.target.value as SortKey)}
           aria-label="Sort all results"
-          className="inp inp-sm select-clean"
+          className="select-clean h-9 rounded-xl border border-line bg-field pl-3 text-xs font-semibold text-neutral-700 transition focus:border-brand-700 focus:bg-white focus:outline-none"
         >
           <option value="name-asc">Name (A → Z)</option>
           <option value="name-desc">Name (Z → A)</option>
@@ -666,58 +694,76 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
         </select>
       </div>
 
-      {/* Loading skeletons */}
+      {/* Loading Skeletons */}
       {loading && (
-        <div className="dash-grid" aria-busy="true" aria-label="Loading files">
+        <div
+          aria-busy="true"
+          aria-label="Loading files"
+          className="mt-3.5 grid grid-cols-1 gap-3 md:grid-cols-2"
+        >
           {Array.from({ length: 6 }).map((_, idx) => (
-            <div key={idx} className="skel">
-              <i className="tall" />
-              <i className="w70" />
-              <i className="w45" />
-              <i className="btn-block" />
+            <div
+              key={idx}
+              className="flex animate-pulse items-center justify-between gap-3 rounded-2xl border border-line bg-field p-4"
+            >
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="h-4 w-3/4 rounded bg-neutral-200" />
+                <div className="h-3 w-1/2 rounded bg-neutral-200/80" />
+              </div>
+              <div className="h-9 w-24 shrink-0 rounded-full bg-neutral-200" />
             </div>
           ))}
         </div>
       )}
 
-      {/* Error state */}
+      {/* Error State */}
       {!loading && errorMsg && (
-        <div className="state alert" style={{ marginTop: 16 }}>
-          <span className="ic">
-            <RefreshCw size={26} strokeWidth={1.8} aria-hidden="true" />
-          </span>
-          <h2>Couldn&apos;t load {meta.emptyNoun}</h2>
-          <p>{errorMsg}</p>
-          <div className="actions">
-            <button
-              type="button"
-              onClick={() => void fetchPage(0, false)}
-              className="btn btn-primary btn-sm"
-            >
-              Try again
-            </button>
-          </div>
+        <div className="mt-6 flex flex-col items-center rounded-2xl border border-red-200 bg-red-50/70 px-6 py-8 text-center">
+          <p className="text-sm font-bold text-red-900">
+            Couldn&apos;t load {meta.emptyNoun}
+          </p>
+          <p className="mt-1 max-w-md text-xs leading-relaxed text-red-700">
+            {errorMsg}
+          </p>
+          <button
+            type="button"
+            onClick={() => void fetchPage(0, false)}
+            className="mt-4 rounded-full bg-linear-to-r from-brand-900 to-brand-500 px-5 py-2.5 text-xs font-semibold text-white shadow-sm transition hover:brightness-105"
+          >
+            Try again
+          </button>
         </div>
       )}
 
-      {/* Empty state */}
+      {/* Empty State */}
       {!loading && !errorMsg && items.length === 0 && (
-        <div className="state" style={{ marginTop: 16 }}>
-          <span className="ic">
-            {hasFilters ? (
-              <SearchX size={28} strokeWidth={1.7} aria-hidden="true" />
-            ) : (
-              <Inbox size={28} strokeWidth={1.7} aria-hidden="true" />
-            )}
-          </span>
-          <h2>No {meta.emptyNoun} matched that filter</h2>
-          <p>
-            {hasFilters
+        <div className="mt-6 flex flex-col items-center rounded-2xl border border-line bg-field px-6 py-10 text-center">
+          <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-brand-700/10 text-brand-700">
+            <svg
+              className="h-6 w-6"
+              fill="none"
+              viewBox="0 0 24 24"
+              stroke="currentColor"
+              strokeWidth={1.8}
+              aria-hidden="true"
+            >
+              <path
+                strokeLinecap="round"
+                strokeLinejoin="round"
+                d="M19.5 14.25v-2.625a3.375 3.375 0 00-3.375-3.375h-1.5A1.125 1.125 0 0113.5 7.125v-1.5a3.375 3.375 0 00-3.375-3.375H8.25m5.231 13.481L15 17.25m-4.5-15H5.625c-.621 0-1.125.504-1.125 1.125v16.5c0 .621.504 1.125 1.125 1.125h12.75c.621 0 1.125-.504 1.125-1.125V11.25a9 9 0 00-9-9zm3.75 11.625a2.625 2.625 0 11-5.25 0 2.625 2.625 0 015.25 0z"
+              />
+            </svg>
+          </div>
+          <h2 className="mt-3 text-sm font-bold text-neutral-900">
+            No {meta.emptyNoun} matched that filter
+          </h2>
+          <p className="mt-1 max-w-sm text-xs leading-relaxed text-neutral-600">
+            {debouncedQuery || selectedCategory
               ? "Try clearing your search or switching back to All."
               : "Ask for a missing paper or textbook and we'll prioritise uploading it."}
           </p>
-          <div className="actions">
-            {hasFilters && (
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-2.5">
+            {(debouncedQuery || selectedCategory) && (
               <button
                 type="button"
                 onClick={() => {
@@ -725,14 +771,14 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
                   setDebouncedQuery("");
                   setSelectedCategory("");
                 }}
-                className="btn btn-outline btn-sm"
+                className="rounded-full border border-line bg-white px-4 py-2 text-xs font-semibold text-neutral-800 transition hover:bg-neutral-50"
               >
                 Clear filters
               </button>
             )}
             <Link
               href={withPreview(`/help?section=${encodeURIComponent(activeSection)}${debouncedQuery ? `&title=${encodeURIComponent(debouncedQuery)}` : ""}#request`)}
-              className="btn btn-primary btn-sm"
+              className="rounded-full bg-linear-to-r from-brand-900 to-brand-500 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:brightness-105"
             >
               Request this {variant === "books" ? "book" : "paper"}
             </Link>
@@ -740,9 +786,9 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
         </div>
       )}
 
-      {/* Document cards grid */}
+      {/* Document Cards Grid */}
       {!loading && !errorMsg && items.length > 0 && (
-        <div className="dash-grid">
+        <div className="mt-3.5 grid grid-cols-1 gap-3 md:grid-cols-2">
           {items.map((doc) => {
             const isThisBusy = activeDownloadId === doc.id;
             const wasStarted = downloadStartedIds.has(String(doc.id));
@@ -754,51 +800,90 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
             return (
               <article
                 key={doc.id}
-                className={cn("dash-card", isFeatured && "is-featured")}
+                className={cn(
+                  "flex flex-col justify-between gap-3 rounded-2xl border p-4 transition",
+                  isFeatured
+                    ? "border-brand-700/35 bg-brand-700/6"
+                    : "border-line bg-field/80 hover:border-brand-700/30 hover:bg-white",
+                )}
               >
-                <div className="card-top">
-                  <span className="card-ic">
-                    <FileText size={22} strokeWidth={1.7} aria-hidden="true" />
-                  </span>
-                  <div className="card-badges">
-                    {isFeatured && <span className="tag amber">Featured</span>}
-                    {wasStarted && <span className="tag">Started</span>}
+                <div className="flex items-start gap-3">
+                  <div className="flex h-10 w-10 shrink-0 flex-col items-center justify-center rounded-xl bg-brand-700/10 text-brand-700">
+                    <span className="text-[10px] font-extrabold tracking-wider">
+                      PDF
+                    </span>
+                  </div>
+
+                  <div className="min-w-0 flex-1">
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {isFeatured && (
+                        <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-900">
+                          Featured
+                        </span>
+                      )}
+                      {showCat ? (
+                        <span className="rounded-full bg-white px-2.5 py-0.5 text-[11px] font-semibold text-brand-700 ring-1 ring-line">
+                          {formatCategoryLabel(showCat)}
+                        </span>
+                      ) : (
+                        <span className="rounded-full bg-white/80 px-2 py-0.5 text-[10px] font-medium text-neutral-500 ring-1 ring-line">
+                          General
+                        </span>
+                      )}
+                      {wasStarted && (
+                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
+                          Started
+                        </span>
+                      )}
+                    </div>
+
+                    <h2
+                      title={cleanDisplayTitle(doc.name)}
+                      className="mt-1.5 line-clamp-2 text-sm font-medium leading-snug text-neutral-800"
+                    >
+                      {cleanDisplayTitle(doc.name)}
+                    </h2>
                   </div>
                 </div>
 
-                <h2 className="card-title" title={cleanDisplayTitle(doc.name)}>
-                  {cleanDisplayTitle(doc.name)}
-                </h2>
+                <div className="flex items-center justify-between gap-3 border-t border-line/70 pt-2.5">
+                  <span className="text-xs font-medium text-neutral-500">
+                    {sizeLabel ? `${sizeLabel} · PDF` : "PDF"}
+                  </span>
 
-                <div className="card-meta">
-                  <span>{sizeLabel ? `${sizeLabel} · PDF` : "PDF"}</span>
-                  {showCat ? (
-                    <span className="card-meta-category">
-                      <span aria-hidden="true">·</span>
-                      <span>{formatCategoryLabel(showCat)}</span>
-                    </span>
-                  ) : null}
-                </div>
-
-                <div className="card-foot">
                   <button
                     type="button"
                     aria-disabled={isThisBusy}
                     disabled={isThisBusy}
                     onClick={() => void handleDownload(doc)}
                     className={cn(
-                      "btn",
-                      wasStarted ? "btn-soft" : "btn-primary",
+                      "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition active:scale-[0.99]",
+                      wasStarted
+                        ? "border border-brand-700/30 bg-white text-brand-900 hover:bg-brand-700/8"
+                        : "bg-linear-to-r from-brand-900 to-brand-500 text-white shadow-sm shadow-brand-700/20 hover:brightness-105",
                     )}
                   >
                     {isThisBusy ? (
                       <>
-                        <span className="spinner" aria-hidden="true" />
+                        <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
                         <span>{downloadStage || "Downloading…"}</span>
                       </>
                     ) : (
                       <>
-                        <Download size={15} strokeWidth={2.1} aria-hidden="true" />
+                        <svg
+                          className="h-3.5 w-3.5"
+                          fill="none"
+                          viewBox="0 0 24 24"
+                          stroke="currentColor"
+                          strokeWidth={2.2}
+                          aria-hidden="true"
+                        >
+                          <path
+                            strokeLinecap="round"
+                            strokeLinejoin="round"
+                            d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"
+                          />
+                        </svg>
                         <span>{wasStarted ? "Download again" : "Download"}</span>
                       </>
                     )}
@@ -810,26 +895,28 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
         </div>
       )}
 
-      {/* Load more pagination */}
+      {/* Load More Pagination */}
       {!loading && !errorMsg && hasMore && (
-        <div className="load-more">
+        <div className="mt-6 flex justify-center">
           <button
             type="button"
             disabled={loadingMore}
             onClick={() => void fetchPage(items.length, true)}
-            className="btn btn-soft btn-sm"
+            className="rounded-full border border-line bg-field px-6 py-2.5 text-xs font-semibold text-neutral-800 transition hover:border-brand-700/40 hover:bg-white disabled:opacity-60"
           >
             {loadingMore ? "Loading more…" : "Load more files"}
           </button>
         </div>
       )}
 
-      {/* Missing something footer prompt */}
-      <div className="ask-row">
-        <span>Can&apos;t find a specific paper, textbook, or marking key?</span>
+      {/* Missing Something Footer Prompt */}
+      <div className="mt-8 flex flex-col items-start justify-between gap-2 rounded-2xl border border-line bg-field/70 px-4 py-3.5 sm:flex-row sm:items-center">
+        <p className="text-xs text-neutral-600">
+          Can&apos;t find a specific paper, textbook, or marking key?
+        </p>
         <Link
           href={withPreview(`/help?section=${encodeURIComponent(activeSection)}#request`)}
-          className="btn-link"
+          className="text-xs font-semibold text-brand-700 hover:underline"
         >
           Request a missing file →
         </Link>

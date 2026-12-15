@@ -313,11 +313,11 @@ test("Signed-in static routes do not preload the auth-only hero image", () => {
   }
 });
 
-test("Mobile shelf file cards use a single readable column", () => {
-  const css = fs.readFileSync(path.join(SRC, "app/globals.css"), "utf8");
-  const shelfGrid = css.match(/\.dash-grid\s*\{([^}]+)\}/)?.[1] ?? "";
-  assert.match(shelfGrid, /grid-template-columns:\s*minmax\(0,\s*1fr\)/);
-  assert.match(css, /@media\s*\(min-width:\s*600px\)[\s\S]*?\.dash-grid\s*\{\s*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+test("Mobile file shelves use the PR #64 single-column card layout", () => {
+  const shelf = fs.readFileSync(path.join(SRC, "components/ShelfScreen.tsx"), "utf8");
+  assert.ok(shelf.includes('className="mt-3.5 grid grid-cols-1 gap-3 md:grid-cols-2"'));
+  assert.ok(shelf.includes('"flex flex-col justify-between gap-3 rounded-2xl border p-4 transition"'));
+  assert.ok(shelf.includes("bg-brand-700/10 text-brand-700"));
 });
 
 test("Mobile viewport and functional audit regressions are guarded", () => {
