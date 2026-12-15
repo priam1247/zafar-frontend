@@ -11,17 +11,19 @@ import { Logo } from "./Logo";
  */
 export function HeroHeader({
   short = false,
+  compact = false,
   showBrand = true,
   backHref,
   backLabel = "Back",
 }: {
   short?: boolean;
+  compact?: boolean;
   showBrand?: boolean;
   backHref?: string;
   backLabel?: string;
 }) {
   return (
-    <header className={short ? "hero hero-short" : "hero"}>
+    <header className={short ? "hero hero-short" : compact ? "hero hero-login" : "hero"}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/hero.webp"
