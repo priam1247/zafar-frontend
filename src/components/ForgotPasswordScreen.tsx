@@ -3,27 +3,26 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { Check, Mail } from "lucide-react";
 import { HeroHeader } from "./HeroHeader";
-import { FloatingField } from "./FloatingField";
 import { OtpInput, OTP_CODE_LENGTH, type OtpInputHandle } from "./OtpInput";
-import { PasswordField } from "./PasswordField";
+import { ErrorLine, PasswordField, Spinner, TextField } from "./AuthFields";
 import { SuccessScreen } from "./SuccessScreen";
-import { PhoneShell } from "./PhoneShell";
 import { useToast } from "./ToastProvider";
 import {
+  ApiError,
   BCRYPT_MAX_PASSWORD_BYTES,
   friendlyAuthError,
   postJSON,
   utf8ByteLength,
 } from "@/lib/api";
 import { getPendingEmail, setPendingAuth } from "@/lib/pending-auth";
-import { cn } from "@/lib/utils";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
- * Self-service Forgot / Reset Password flow matching `studymw-auth-next` design:
- *  Step 1: Enter account email -> `POST /auth/forgot-password`
+ * Self-service Forgot / Reset Password flow on the Study Malawi blueprint:
+ *  Step 1: Enter account email -> `POST /auth/forgot-password` (always generic)
  *  Step 2: Enter 6-digit OTP + new password -> `POST /auth/reset-password`
  *  Step 3: SuccessScreen -> Continue to Login
  */
@@ -121,189 +120,173 @@ export function ForgotPasswordScreen() {
       setStep("done");
     } catch (err) {
       setSubmitting(false);
+      const errCode = err instanceof ApiError ? err.code || "" : "";
+      if (errCode === "code_invalid" || errCode === "code_expired") {
+        // Wrong or timed-out code: clear the boxes and offer a new code right
+        // here instead of leaving a dead end.
+        setDigits(Array<string>(OTP_CODE_LENGTH).fill(""));
+        otpRef.current?.shake();
+        setCodeError(
+          "That code is wrong or has expired. Send a fresh code and try again.",
+        );
+        return;
+      }
       setBannerError(friendlyAuthError(err));
     }
   }
 
+  if (step === "done") {
+    return (
+      <SuccessScreen
+        title="Password updated!"
+        detail="You can now sign in to Study Malawi with your new password."
+        ctaLabel="Back to Login"
+        onAction={() =>
+          router.push(`/login?email=${encodeURIComponent(email.trim())}`)
+        }
+      />
+    );
+  }
+
+  const requesting = step === "request";
+
   return (
-    <PhoneShell>
-      {step === "done" ? (
-        <SuccessScreen
-          title="Password updated!"
-          detail="You can now sign in to STUDYMW with your new password."
-          ctaLabel="Back to Login"
-          onAction={() =>
-            router.push(`/login?email=${encodeURIComponent(email.trim())}`)
-          }
-        />
-      ) : (
-        <div className="flex min-h-0 flex-1 flex-col">
-          <HeroHeader
-            title={step === "request" ? "Reset Password" : "New Password"}
-          />
+    <>
+      <HeroHeader short backHref="/login" backLabel="Back to sign in" />
 
-          <section className="relative z-20 -mt-6 flex flex-1 flex-col overflow-y-auto rounded-t-[28px] bg-white px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-            {bannerError && (
-              <div
-                role="alert"
-                className="mb-3 rounded-xl border border-red-200 bg-red-50 px-3.5 py-2.5 text-xs leading-relaxed text-red-700"
+      <section className="panel anim">
+        <h1 className="h2">
+          {requesting ? "Reset your password" : "Choose a new password"}
+        </h1>
+        <p className="sub">
+          {requesting ? (
+            <>
+              Enter the email you use for Study Malawi and we&apos;ll send you a
+              6-digit reset code.
+            </>
+          ) : (
+            <>
+              Enter the 6-digit code sent to{" "}
+              <strong style={{ color: "var(--ink)", wordBreak: "break-all" }}>
+                {email}
+              </strong>{" "}
+              and choose a new password.
+            </>
+          )}
+        </p>
+
+        {bannerError && (
+          <div style={{ marginTop: 16 }}>
+            <ErrorLine>{bannerError}</ErrorLine>
+          </div>
+        )}
+
+        {requesting ? (
+          <>
+            <form noValidate onSubmit={handleRequestCode} style={{ marginTop: 20 }}>
+              <TextField
+                id="forgotEmail"
+                name="email"
+                label="Email address"
+                type="email"
+                icon={Mail}
+                value={email}
+                onChange={(v) => {
+                  setEmail(v);
+                  if (emailError) setEmailError(undefined);
+                }}
+                inputMode="email"
+                autoComplete="email"
+                enterKeyHint="done"
+                error={emailError}
+              />
+              <button type="submit" className="btn btn-primary" disabled={submitting}>
+                {submitting && <Spinner />}
+                {submitting ? "Sending…" : "Send reset code"}
+              </button>
+            </form>
+
+            <p className="small-note">
+              <Check size={13} strokeWidth={2.6} aria-hidden="true" /> We never
+              share your email with anyone.
+            </p>
+
+            <div className="panel-foot">
+              Remembered your password? <Link href="/login">Back to sign in</Link>
+            </div>
+          </>
+        ) : (
+          <>
+            <form noValidate onSubmit={handleResetSubmit} style={{ marginTop: 20 }}>
+              <label htmlFor="reset-otp-1" className="otp-label">
+                Enter 6-digit code
+              </label>
+              <OtpInput
+                ref={otpRef}
+                idPrefix="reset-otp"
+                groupLabel="Reset code"
+                digits={digits}
+                onDigitsChange={(next) => {
+                  setDigits(next);
+                  setCodeError(null);
+                }}
+                error={codeError}
+                disabled={submitting}
+              />
+              {codeError && <ErrorLine>{codeError}</ErrorLine>}
+
+              <PasswordField
+                id="newPassword"
+                label="New password"
+                value={newPassword}
+                onChange={(v) => {
+                  setNewPassword(v);
+                  if (passwordError) setPasswordError(undefined);
+                }}
+                autoComplete="new-password"
+                placeholder="At least 8 characters"
+                enterKeyHint="next"
+                error={passwordError}
+                wrapperClassName="mt20"
+              />
+
+              <PasswordField
+                id="confirmNewPassword"
+                label="Confirm new password"
+                value={confirmPassword}
+                onChange={(v) => {
+                  setConfirmPassword(v);
+                  if (confirmError) setConfirmError(undefined);
+                }}
+                autoComplete="new-password"
+                enterKeyHint="done"
+                error={confirmError}
+              />
+
+              <button type="submit" className="btn btn-primary" disabled={submitting}>
+                {submitting && <Spinner />}
+                {submitting ? "Updating…" : "Reset password"}
+              </button>
+            </form>
+
+            <div className="panel-foot">
+              <span>Need another code?</span>{" "}
+              <button
+                type="button"
+                className="linkish"
+                onClick={() => {
+                  setBannerError(null);
+                  setCodeError(null);
+                  setDigits(Array<string>(OTP_CODE_LENGTH).fill(""));
+                  setStep("request");
+                }}
               >
-                {bannerError}
-              </div>
-            )}
-
-            {step === "request" ? (
-              <>
-                <p className="text-xs leading-relaxed text-neutral-600">
-                  Enter the email address on your STUDYMW account and we&apos;ll
-                  send you a 6-digit reset code.
-                </p>
-
-                <form
-                  noValidate
-                  onSubmit={handleRequestCode}
-                  className="mt-4 flex flex-col"
-                >
-                  <FloatingField
-                    id="forgotEmail"
-                    label="Email"
-                    name="email"
-                    type="email"
-                    value={email}
-                    onChange={(v) => {
-                      setEmail(v);
-                      if (emailError) setEmailError(undefined);
-                    }}
-                    inputMode="email"
-                    autoComplete="email"
-                    enterKeyHint="done"
-                    error={emailError}
-                    errorId="forgotEmailError"
-                    ariaDescribedBy="forgotEmailError"
-                  />
-
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="mt-4 w-full rounded-full bg-linear-to-r from-brand-900 to-brand-500 py-3.5 text-[15px] font-semibold text-white shadow-md shadow-brand-700/20 transition hover:brightness-105 active:scale-[0.99] disabled:opacity-60"
-                  >
-                    {submitting ? "Sending code..." : "Send reset code"}
-                  </button>
-                </form>
-
-                <p className="mt-auto pt-5 text-center text-xs text-neutral-700">
-                  <span>Remembered your password?</span>{" "}
-                  <Link
-                    href="/login"
-                    className="ml-1 font-semibold text-brand-700 hover:underline"
-                  >
-                    Back to Login
-                  </Link>
-                </p>
-              </>
-            ) : (
-              <>
-                <p className="text-xs leading-relaxed text-neutral-600">
-                  Enter the 6-digit code sent to{" "}
-                  <span className="break-all font-semibold text-neutral-900">
-                    {email}
-                  </span>{" "}
-                  and choose a new password.
-                </p>
-
-                <form
-                  noValidate
-                  onSubmit={handleResetSubmit}
-                  className="mt-4 flex flex-col"
-                >
-                  <label
-                    htmlFor="reset-otp-1"
-                    className="mb-2 text-xs font-medium text-neutral-600"
-                  >
-                    6-digit reset code
-                  </label>
-                  <OtpInput
-                    ref={otpRef}
-                    idPrefix="reset-otp"
-                    groupLabel="Reset code"
-                    digits={digits}
-                    onDigitsChange={(next) => {
-                      setDigits(next);
-                      setCodeError(null);
-                    }}
-                    error={codeError}
-                    disabled={submitting}
-                  />
-                  <p
-                    role="alert"
-                    className={cn(
-                      "mt-1.5 text-xs text-red-600",
-                      !codeError && "hidden",
-                    )}
-                  >
-                    {codeError ?? ""}
-                  </p>
-
-                  <PasswordField
-                    id="newPassword"
-                    label="New password"
-                    name="newPassword"
-                    value={newPassword}
-                    onChange={(v) => {
-                      setNewPassword(v);
-                      if (passwordError) setPasswordError(undefined);
-                    }}
-                    autoComplete="new-password"
-                    showHint={true}
-                    error={passwordError}
-                    errorId="newPasswordError"
-                    hintId="newPasswordHint"
-                    enterKeyHint="next"
-                    wrapperClassName="mt-3.5"
-                  />
-
-                  <PasswordField
-                    id="confirmNewPassword"
-                    label="Confirm new password"
-                    name="confirmNewPassword"
-                    value={confirmPassword}
-                    onChange={(v) => {
-                      setConfirmPassword(v);
-                      if (confirmError) setConfirmError(undefined);
-                    }}
-                    autoComplete="new-password"
-                    showHint={false}
-                    error={confirmError}
-                    errorId="confirmNewPasswordError"
-                    hintId="confirmNewPasswordHint"
-                    enterKeyHint="done"
-                    wrapperClassName="mt-3"
-                  />
-
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="mt-4 w-full rounded-full bg-linear-to-r from-brand-900 to-brand-500 py-3.5 text-[15px] font-semibold text-white shadow-md shadow-brand-700/20 transition hover:brightness-105 active:scale-[0.99] disabled:opacity-60"
-                  >
-                    {submitting ? "Updating..." : "Reset password"}
-                  </button>
-                </form>
-
-                <p className="mt-auto pt-4 text-center text-xs text-neutral-700">
-                  <span>Need another code?</span>{" "}
-                  <button
-                    type="button"
-                    onClick={() => setStep("request")}
-                    className="ml-1 font-semibold text-brand-700 hover:underline"
-                  >
-                    Change email or resend
-                  </button>
-                </p>
-              </>
-            )}
-          </section>
-        </div>
-      )}
-    </PhoneShell>
+                Change email or resend
+              </button>
+            </div>
+          </>
+        )}
+      </section>
+    </>
   );
 }

@@ -1,7 +1,7 @@
 {
-  "name": "StudyMW — Malawian exam papers",
-  "short_name": "StudyMW",
-  "description": "MSCE and JCE past papers, marking keys, notes and textbooks — free for every Malawian student.",
+  "name": "Study Malawi — Books, notes & past papers, free",
+  "short_name": "Study Malawi",
+  "description": "Books, revision notes, marking keys and past papers for Primary and Secondary school students in Malawi — free for everyone.",
   "id": "/",
   "start_url": "/books",
   "scope": "/",
@@ -9,8 +9,8 @@
   "orientation": "portrait",
   "lang": "en",
   "dir": "ltr",
-  "background_color": "#F4F5F3",
-  "theme_color": "#135166",
+  "background_color": "#F8FCFF",
+  "theme_color": "#013330",
   "categories": [
     "education",
     "books"

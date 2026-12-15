@@ -55,7 +55,7 @@ export function FloatingField({
   wrapperClassName,
 }: FloatingFieldProps) {
   return (
-    <div className={cn("field", wrapperClassName)}>
+    <div className={cn(wrapperClassName)}>
       <div className="field-box">
         <input
           id={id}

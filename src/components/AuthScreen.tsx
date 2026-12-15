@@ -3,9 +3,18 @@
 import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { CircleCheck, Mail } from "lucide-react";
 import { HeroHeader } from "./HeroHeader";
-import { FloatingField } from "./FloatingField";
-import { PasswordField } from "./PasswordField";
+import { GoogleIcon } from "./Logo";
+import {
+  AlertMark,
+  ErrorLine,
+  PasswordField,
+  Spinner,
+  StrengthMeter,
+  TextField,
+  strengthScore,
+} from "./AuthFields";
 import { LegalModal, type LegalDocKind } from "./LegalModal";
 import { useToast } from "./ToastProvider";
 import {
@@ -26,7 +35,6 @@ import {
   utf8ByteLength,
 } from "@/lib/api";
 import { setPendingAuth } from "@/lib/pending-auth";
-import { cn } from "@/lib/utils";
 
 export type AuthMode = "login" | "signup";
 
@@ -36,6 +44,11 @@ type AuthErrors = {
   password?: string;
   terms?: string;
   totp?: string;
+};
+
+type Banner = {
+  text: string;
+  tone: "ok" | "info" | "error";
 };
 
 declare global {
@@ -66,13 +79,15 @@ const USERNAME_RE = /^[a-zA-Z0-9_]+$/;
 const GMAIL_RE = /@(?:gmail|googlemail)\.com$/i;
 
 /**
- * The shared Login / Sign Up screen — 1:1 visual match with `studymw-auth-next`:
- * HeroHeader + overlapping rounded-[28px] white bottom sheet, FloatingField,
- * PasswordField with 8-char hint, Terms consent, gradient pill submit,
- * "or" divider, Google button, mode switch, and STUDYMW footer promise.
+ * The shared Login / Sign Up screen — the Study Malawi blueprint
+ * (`study-malawi/app/sign-in` + `sign-up`): flat hero photo with the plain
+ * top bar, a `.panel` rising over it, label-over-input fields, the 4-bar
+ * password strength meter, Terms consent, the open Google button, the flat
+ * aquatic submit button, and the footer promise.
  *
- * Wired to the real Koyeb FastAPI backend (`/auth/login`, `/auth/register`,
- * `/auth/google`, `/auth/resend`, and admin `totp_code` 2FA step-up).
+ * Wired to the live Koyeb FastAPI backend (`POST /auth/login`,
+ * `POST /auth/register`, `POST /auth/google`, `POST /auth/resend`, and the
+ * admin `totp_code` 2FA step-up). No mock data, no client-side auth store.
  */
 export function AuthScreen({ mode }: { mode: AuthMode }) {
   const router = useRouter();
@@ -91,10 +106,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
   } | null>(null);
 
   const [errors, setErrors] = useState<AuthErrors>({});
-  const [banner, setBanner] = useState<{
-    text: string;
-    isError: boolean;
-  } | null>(null);
+  const [banner, setBanner] = useState<Banner | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [googlePending, setGooglePending] = useState(false);
   const [legalDoc, setLegalDoc] = useState<LegalDocKind>(null);
@@ -113,15 +125,9 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
     if (prefillEmail) setEmail(prefillEmail);
 
     if (params.get("verified") === "1") {
-      setBanner({
-        text: "Email verified — sign in below to continue.",
-        isError: false,
-      });
+      setBanner({ text: "Email verified — sign in below to continue.", tone: "ok" });
     } else if (params.get("registered") === "1") {
-      setBanner({
-        text: "Account created — sign in below to continue.",
-        isError: false,
-      });
+      setBanner({ text: "Account created — sign in below to continue.", tone: "ok" });
     }
 
     if (
@@ -142,9 +148,9 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
   });
 
   // Load Google Identity Services SDK and mount an invisible clickable button
-  // directly over the exact `studymw-auth-next` "Continue with Google" pill button
-  // so the visual look is 100% preserved AND clicking triggers Google's real ID-token popup.
-  // Skipped on preview/localhost origins unless explicitly requested so dev consoles stay clean.
+  // directly over the styled "Continue with Google" button so the blueprint
+  // look is preserved AND one tap opens Google's real ID-token popup.
+  // Skipped on preview/localhost origins unless explicitly requested.
   useEffect(() => {
     if (!googleClientEnabled(GOOGLE_CLIENT_ID)) return;
     const host = window.location.hostname;
@@ -243,7 +249,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
       if (!data?.access_token) {
         setBanner({
           text: "Google couldn't confirm that account. Try again, or use your email.",
-          isError: true,
+          tone: "error",
         });
         setGooglePending(false);
         return;
@@ -267,7 +273,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
           text: totp
             ? "That authenticator code isn't right. Enter the 6-digit code showing now."
             : "Enter the 6-digit code from your authenticator app to finish signing in.",
-          isError: Boolean(totp),
+          tone: totp ? "error" : "info",
         });
         setTimeout(() => totpRef.current?.focus(), 50);
         return;
@@ -275,7 +281,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
       if (code === "admin_mfa_unavailable") {
         setBanner({
           text: "This owner account has no authenticator enrolled. Re-enrol it on the server first.",
-          isError: true,
+          tone: "error",
         });
         return;
       }
@@ -287,21 +293,21 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
       ) {
         setBanner({
           text: "Google sign-in isn't switched on yet. Use your email and password.",
-          isError: true,
+          tone: "error",
         });
         return;
       }
       if (code === "google_email_unsupported") {
         setBanner({
-          text: "StudyMW works with Gmail addresses. Sign in with your @gmail.com Google account.",
-          isError: true,
+          text: "Study Malawi works with Gmail addresses. Sign in with your @gmail.com Google account.",
+          tone: "error",
         });
         return;
       }
       if (code === "google_account_unavailable") {
         setBanner({
-          text: "Google signed you in, but StudyMW couldn't finish setting up the account. Try again in a moment.",
-          isError: true,
+          text: "Google signed you in, but Study Malawi couldn't finish setting up the account. Try again in a moment.",
+          tone: "error",
         });
         return;
       }
@@ -313,11 +319,11 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
       ) {
         setBanner({
           text: "Google couldn't confirm that account. Try again, or use your email.",
-          isError: true,
+          tone: "error",
         });
         return;
       }
-      setBanner({ text: friendlyAuthError(err), isError: true });
+      setBanner({ text: friendlyAuthError(err), tone: "error" });
     }
   }
 
@@ -439,6 +445,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
             /not verified/i.test(err.message));
 
         if (unverified) {
+          // Fixable in-app: send a fresh code and go straight to verification.
           setPendingAuth({ email: trimmedEmail });
           postJSON("/auth/resend", { email: trimmedEmail }).catch(() => {});
           showToast("Verify your email — we sent a fresh 6-digit code.");
@@ -452,7 +459,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
             text: totpCode
               ? "That code isn't right. Enter the 6-digit code in your authenticator app."
               : "Enter the 6-digit code from your authenticator app to finish signing in.",
-            isError: Boolean(totpCode),
+            tone: totpCode ? "error" : "info",
           });
           setTimeout(() => totpRef.current?.focus(), 50);
           return;
@@ -461,12 +468,12 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
         if (code === "admin_mfa_unavailable") {
           setBanner({
             text: "This owner account has no authenticator enrolled. Re-enrol it from the server.",
-            isError: true,
+            tone: "error",
           });
           return;
         }
 
-        setBanner({ text: friendlyAuthError(err), isError: true });
+        setBanner({ text: friendlyAuthError(err), tone: "error" });
       }
     } else {
       try {
@@ -489,42 +496,79 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
             router.push("/verify");
             return;
           }
+          // `verified` (or a register race on an existing verified account):
+          // already has an account → go sign in instead of showing an error.
           showToast("That email already has an account — sign in below.");
           router.push(`/login?email=${encodeURIComponent(trimmedEmail)}`);
           return;
         }
-        setBanner({ text: friendlyAuthError(err), isError: true });
+        setBanner({ text: friendlyAuthError(err), tone: "error" });
       }
     }
   }
 
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <HeroHeader title={isLogin ? "Login" : "Sign Up"} />
+    <>
+      <HeroHeader
+        short={!isLogin}
+        showBrand
+        backHref={isLogin ? undefined : "/"}
+        backLabel="Back to sign in"
+      />
 
-      {/* Overlapping Rounded Bottom Sheet */}
-      <section className="relative z-20 -mt-6 flex flex-1 flex-col overflow-y-auto rounded-t-[28px] bg-white px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        {banner && (
-          <div
-            role="status"
-            className={cn(
-              "mb-1 rounded-xl border px-3.5 py-2.5 text-xs leading-relaxed",
-              banner.isError
-                ? "border-red-200 bg-red-50 text-red-700"
-                : "border-brand-700/20 bg-brand-700/5 text-brand-900",
-            )}
-          >
-            {banner.text}
+      <section className="panel anim">
+        <h1 className="h2">{isLogin ? "Welcome back" : "Create your free account"}</h1>
+        <p className="sub">
+          {isLogin
+            ? "Sign in with the email you used to create your account."
+            : "All we need is an email and a password — the library is yours."}
+        </p>
+
+        {banner && banner.tone === "error" && (
+          <div style={{ marginTop: 16 }}>
+            <ErrorLine>{banner.text}</ErrorLine>
           </div>
         )}
+        {banner && banner.tone === "info" && (
+          <p className="notice" role="status" style={{ marginTop: 16 }}>
+            <AlertMark />
+            <span>{banner.text}</span>
+          </p>
+        )}
+        {banner && banner.tone === "ok" && (
+          <p className="notice ok" role="status" style={{ marginTop: 16 }}>
+            <CircleCheck size={16} strokeWidth={2} aria-hidden="true" />
+            <span>{banner.text}</span>
+          </p>
+        )}
 
-        <form noValidate onSubmit={handleSubmit} className="flex flex-col">
-          {/* Username (Sign Up only) */}
+        {!pendingMfa && (
+          <>
+            <div className="google-wrap">
+              <button
+                type="button"
+                disabled={googlePending}
+                onClick={handleFallbackGoogleClick}
+                className="btn btn-outline"
+              >
+                <GoogleIcon />
+                {googlePending ? "Signing in…" : "Continue with Google"}
+              </button>
+              {/* Transparent GIS button over the styled control: one tap opens Google's real popup */}
+              <div ref={googleOverlayRef} aria-hidden="true" className="google-slot" />
+            </div>
+
+            <div className="divider">or use email</div>
+          </>
+        )}
+
+        <form noValidate onSubmit={handleSubmit}>
+          {/* Username (Sign Up only — stored as the account display name) */}
           {mode === "signup" && (
-            <FloatingField
+            <TextField
               id="username"
-              label="Username"
               name="username"
+              label="Username"
               value={username}
               onChange={(v) => {
                 setUsername(v);
@@ -533,19 +577,18 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
               autoComplete="username"
               enterKeyHint="next"
               error={errors.username}
-              errorId="usernameError"
-              ariaDescribedBy="usernameError"
               inputRef={usernameRef}
               onKeyDown={handleUsernameKeyDown}
             />
           )}
 
-          {/* Email */}
-          <FloatingField
+          {/* Email / identifier */}
+          <TextField
             id="email"
-            label="Email"
             name="email"
+            label={isLogin ? "Email or username" : "Email address"}
             type={isLogin ? "text" : "email"}
+            icon={Mail}
             value={email}
             onChange={(v) => {
               setEmail(v);
@@ -554,36 +597,39 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
             inputMode="email"
             autoComplete={isLogin ? "username" : "email"}
             enterKeyHint="next"
+            placeholder={isLogin ? "you@gmail.com" : "you@gmail.com"}
             error={errors.email}
-            errorId="emailError"
-            ariaDescribedBy="emailError"
+            wrapperClassName={isLogin ? "mt20" : ""}
             inputRef={emailRef}
             onKeyDown={handleEmailKeyDown}
-            wrapperClassName="mt-3"
           />
 
           {/* Password */}
           <PasswordField
+            id="password"
+            label={isLogin ? "Password" : "Create a password"}
             value={password}
             onChange={(v) => {
               setPassword(v);
               clearFieldError("password");
             }}
             autoComplete={isLogin ? "current-password" : "new-password"}
+            placeholder={isLogin ? "Your password" : "At least 8 characters"}
+            enterKeyHint="next"
             error={errors.password}
-            showHint={!isLogin}
-            errorId="passwordError"
-            hintId="passwordHint"
             inputRef={passwordRef}
-            wrapperClassName="mt-3"
-          />
+          >
+            {!isLogin && password && (
+              <StrengthMeter score={strengthScore(password)} />
+            )}
+          </PasswordField>
 
-          {/* Admin 2FA TOTP field — hidden for students, revealed only when backend requests `admin_totp_required` */}
+          {/* Admin 2FA TOTP field — hidden for students, revealed only when the backend asks */}
           {isLogin && pendingMfa && (
-            <FloatingField
+            <TextField
               id="totpCode"
-              label="6-digit authenticator code"
               name="totp_code"
+              label="6-digit authenticator code"
               value={totpCode}
               onChange={(v) => {
                 setTotpCode(v.replace(/\D/g, "").slice(0, 6));
@@ -594,23 +640,20 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
               autoComplete="one-time-code"
               enterKeyHint="done"
               error={errors.totp}
-              errorId="totpError"
-              ariaDescribedBy="totpError"
               inputRef={totpRef}
-              wrapperClassName="mt-3"
             />
           )}
 
           {/* Forgot password (Login only) */}
           {isLogin && (
-            <div className="mt-3 text-right">
+            <div className="link-row">
+              <span />
               <Link
                 href={
                   email.trim()
                     ? `/forgot-password?email=${encodeURIComponent(email.trim())}`
                     : "/forgot-password"
                 }
-                className="inline-block py-1 text-xs font-semibold text-brand-700 hover:underline"
               >
                 Forgot password?
               </Link>
@@ -619,8 +662,8 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
 
           {/* Terms consent (Sign Up only) */}
           {mode === "signup" && (
-            <div className="mt-3">
-              <label className="flex cursor-pointer items-start gap-2.5">
+            <div>
+              <label className="terms" htmlFor="termsCheckbox">
                 <input
                   id="termsCheckbox"
                   type="checkbox"
@@ -630,126 +673,72 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
                     clearFieldError("terms");
                   }}
                   aria-describedby="termsError"
-                  className="mt-0.5 h-4 w-4 rounded border-neutral-300 accent-brand-700"
                 />
-                <span className="text-xs leading-relaxed text-neutral-600">
+                <span>
                   I agree to the{" "}
                   <button
                     type="button"
+                    className="linkish"
                     onClick={() => setLegalDoc("terms")}
-                    className="font-semibold text-brand-700 hover:underline"
                   >
                     Terms of Service
                   </button>{" "}
                   and{" "}
                   <button
                     type="button"
+                    className="linkish"
                     onClick={() => setLegalDoc("privacy")}
-                    className="font-semibold text-brand-700 hover:underline"
                   >
                     Privacy Policy
                   </button>
                 </span>
               </label>
-              <p
-                id="termsError"
-                role="alert"
-                className={cn(
-                  "mt-1 px-1 text-xs text-red-600",
-                  !errors.terms && "hidden",
-                )}
-              >
-                {errors.terms ?? ""}
-              </p>
+              {errors.terms && (
+                <p className="msg-error" id="termsError" role="alert">
+                  <AlertMark /> {errors.terms}
+                </p>
+              )}
             </div>
           )}
 
           <button
+            className="btn btn-primary"
             type="submit"
             disabled={submitting}
-            className="mt-3 w-full rounded-full bg-linear-to-r from-brand-900 to-brand-500 py-3 text-[15px] font-semibold text-white shadow-md shadow-brand-700/20 transition hover:brightness-105 active:scale-[0.99] disabled:opacity-60"
+            style={{ marginTop: mode === "signup" ? 20 : 0 }}
           >
-            {submitting ? "Please wait..." : isLogin ? "Login" : "Sign up"}
+            {submitting && <Spinner />}
+            {submitting
+              ? isLogin
+                ? "Signing you in…"
+                : "Creating your account…"
+              : isLogin
+                ? "Sign in"
+                : "Create my account"}
           </button>
         </form>
 
-        {/* Divider */}
-        {!pendingMfa && (
-          <>
-            <div className="my-2.5 flex items-center gap-3">
-              <div className="h-px flex-1 bg-neutral-200" />
-              <span className="text-xs font-medium text-gray-500">or</span>
-              <div className="h-px flex-1 bg-neutral-200" />
-            </div>
-
-            {/* Google OAuth Button — exact visual button from studymw-auth-next with GIS overlay */}
-            <div className="relative w-full">
-              <button
-                type="button"
-                disabled={googlePending}
-                onClick={handleFallbackGoogleClick}
-                className="flex w-full items-center justify-center gap-2.5 rounded-full border border-neutral-300 bg-white py-3 text-[15px] font-medium text-neutral-800 transition hover:bg-neutral-50 active:scale-[0.99] disabled:opacity-60"
-              >
-                <svg
-                  className="h-5 w-5 shrink-0"
-                  viewBox="0 0 24 24"
-                  aria-hidden="true"
-                >
-                  <path
-                    fill="#4285F4"
-                    d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
-                  />
-                  <path
-                    fill="#34A853"
-                    d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
-                  />
-                  <path
-                    fill="#FBBC05"
-                    d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
-                  />
-                  <path
-                    fill="#EA4335"
-                    d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
-                  />
-                </svg>
-                {googlePending ? "Signing in..." : "Continue with Google"}
-              </button>
-              {/* Transparent GIS iframe button positioned over the styled pill so one tap opens Google's real credential popup */}
-              <div
-                ref={googleOverlayRef}
-                aria-hidden="true"
-                className=" absolute inset-0 flex items-center justify-center overflow-hidden rounded-full opacity-[0.01]"
-              />
-            </div>
-          </>
-        )}
-
-        {/* Mode Toggle */}
-        <p className="mt-auto pt-2.5 text-center text-xs text-neutral-700">
-          <span>
-            {isLogin ? "Don't have an account?" : "Already have an account?"}
-          </span>{" "}
-          <Link
-            href={isLogin ? "/signup" : "/login"}
-            className="ml-1 font-semibold text-brand-700 hover:underline"
-          >
-            {isLogin ? "Sign up" : "Login"}
-          </Link>
-        </p>
-
-        {/* Brand promise (STUDYMW) — hidden on short phones in Sign Up mode */}
-        <p
-          className={cn(
-            "mt-2 border-t border-neutral-100 pt-2 text-center text-[11px] leading-relaxed text-neutral-500",
-            mode === "signup" && "short-screen:hidden",
+        <div className="panel-foot">
+          {isLogin ? (
+            <>
+              New to Study Malawi? <Link href="/signup">Create your account</Link>
+            </>
+          ) : (
+            <>
+              Already have an account? <Link href="/login">Sign in</Link>
+            </>
           )}
-        >
+        </div>
+
+        <p className="small-note">
           Real past papers, marking keys, books and notes.{" "}
-          <span className="font-semibold text-brand-700">Free, every day.</span>
+          <span style={{ color: "var(--primary-deep)", fontWeight: 700 }}>
+            Free, every day.
+          </span>
         </p>
       </section>
 
       <LegalModal open={legalDoc} onClose={() => setLegalDoc(null)} />
-    </div>
+    </>
   );
 }

@@ -1,6 +1,7 @@
 "use client";
 
-import { motion } from "motion/react";
+import { CircleCheck } from "lucide-react";
+import { HeroHeader } from "./HeroHeader";
 
 export type SuccessResult = {
   title: string;
@@ -8,50 +9,41 @@ export type SuccessResult = {
   ctaLabel?: string;
 };
 
-/** Authenticated / completed state (matching studymw-auth-next). */
+/**
+ * Completed state (email verified, password reset) — the blueprint's
+ * `.success` block inside the hero + panel frame: a quiet aquatic check mark,
+ * the `.h2` heading, a short explanation, and one flat aquatic button.
+ */
 export function SuccessScreen({
   title,
   detail,
-  ctaLabel = "Continue to Library",
+  ctaLabel = "Continue to Login",
   onAction,
+  backHref = "/",
+  backLabel = "Back to sign in",
 }: {
   title: string;
   detail: string;
   ctaLabel?: string;
   onAction: () => void;
+  backHref?: string;
+  backLabel?: string;
 }) {
   return (
-    <motion.div
-      className="flex flex-1 flex-col items-center justify-center px-8 text-center"
-      initial={{ opacity: 0, y: 8 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.22, ease: "easeOut" }}
-    >
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-brand-700/10 text-brand-700">
-        <svg
-          className="h-7 w-7"
-          fill="none"
-          viewBox="0 0 24 24"
-          stroke="currentColor"
-          strokeWidth={2.2}
-          aria-hidden="true"
-        >
-          <path
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            d="M5 13l4 4L19 7"
-          />
-        </svg>
-      </div>
-      <h2 className="text-xl font-bold text-neutral-900">{title}</h2>
-      <p className="mt-1.5 text-sm text-neutral-600">{detail}</p>
-      <button
-        type="button"
-        onClick={onAction}
-        className="mt-6 w-full max-w-[240px] rounded-full bg-linear-to-r from-brand-900 to-brand-500 py-3 text-sm font-semibold text-white shadow-md shadow-brand-700/20 transition hover:brightness-105 active:scale-[0.99]"
-      >
-        {ctaLabel}
-      </button>
-    </motion.div>
+    <>
+      <HeroHeader short backHref={backHref} backLabel={backLabel} showBrand={false} />
+      <section className="panel anim">
+        <div className="success">
+          <span className="ic">
+            <CircleCheck size={42} strokeWidth={1.8} aria-hidden="true" />
+          </span>
+          <h1 className="h2">{title}</h1>
+          <p className="sub">{detail}</p>
+          <button type="button" className="btn btn-primary" onClick={onAction}>
+            {ctaLabel}
+          </button>
+        </div>
+      </section>
+    </>
   );
 }

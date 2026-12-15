@@ -1,4 +1,4 @@
-# StudyMW — https://studymw.netlibrary.dpdns.org
+# Study Malawi — https://studymw.netlibrary.dpdns.org
 #
 # The catalogue pages only exist after signing in; public visitors read the
 # auth/landing routes. /_next/ and /assets/ stay open for crawlers and favicons.

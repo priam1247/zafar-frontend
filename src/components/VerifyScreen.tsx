@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
+import { Mail } from "lucide-react";
 import { HeroHeader } from "./HeroHeader";
 import { OtpInput, OTP_CODE_LENGTH, type OtpInputHandle } from "./OtpInput";
+import { ErrorLine, Spinner } from "./AuthFields";
 import { useToast } from "./ToastProvider";
 import type { SuccessResult } from "./SuccessScreen";
 import { ApiError, friendlyAuthError, postJSON } from "@/lib/api";
@@ -12,17 +14,16 @@ import {
   getPendingUsername,
   setPendingAuth,
 } from "@/lib/pending-auth";
-import { cn } from "@/lib/utils";
 
 const RESEND_SECONDS = 30;
 
 /**
- * 6-digit OTP Email Verification screen — 1:1 visual match with `studymw-auth-next`:
- * HeroHeader ("Verify Email") + overlapping rounded-[28px] white sheet, inbox
- * card, 6 individual numeric OTP boxes with auto-advance, backspace, paste,
- * auto-submit, Motion shake on error, and 30s resend countdown.
+ * 6-digit OTP Email Verification screen — Study Malawi blueprint hero + panel
+ * frame, flat inbox card, 6 `.otp-box` inputs with auto-advance, backspace,
+ * paste and auto-submit (Motion shake on error), and a 30 s resend countdown.
  *
- * Wired to `POST /auth/verify` and `POST /auth/resend`.
+ * Wired to `POST /auth/verify` and `POST /auth/resend` on the live backend.
+ * Already-verified accounts are routed to sign-in (never shown an error).
  */
 export function VerifyScreen({
   onVerified,
@@ -41,6 +42,7 @@ export function VerifyScreen({
   const [otpError, setOtpError] = useState<string | null>(null);
   const [verifying, setVerifying] = useState(false);
   const [resending, setResending] = useState(false);
+  const [codeExpired, setCodeExpired] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState(RESEND_SECONDS);
 
   const otpRef = useRef<OtpInputHandle>(null);
@@ -57,8 +59,8 @@ export function VerifyScreen({
     if (paramEmail) {
       setPendingAuth({ email: paramEmail, username: getPendingUsername() });
     }
-    // If `?resend=1` was passed, unlock the button immediately so the user can
-    // deliberately trigger a resend rather than firing an automatic POST on mount.
+    // `?resend=1` unlocks the button immediately instead of waiting out the
+    // countdown, so someone returning from a lost code can ask right away.
     if (params.get("resend") === "1") {
       setSecondsLeft(0);
     }
@@ -80,6 +82,39 @@ export function VerifyScreen({
     return () => clearTimeout(id);
   }, [secondsLeft]);
 
+  function goToSignIn(verified: boolean) {
+    const query = verified
+      ? `/login?email=${encodeURIComponent(email)}&verified=1`
+      : `/login?email=${encodeURIComponent(email)}`;
+    router.push(query);
+  }
+
+  async function sendFreshCode() {
+    if (resending || !email) return;
+    setResending(true);
+    setOtpError(null);
+    try {
+      await postJSON("/auth/resend", { email });
+      showToast(`New 6-digit code sent to ${email}`);
+      setCodeExpired(false);
+      setDigits(Array<string>(OTP_CODE_LENGTH).fill(""));
+      setSecondsLeft(RESEND_SECONDS);
+      setTimeout(() => otpRef.current?.focusFirst(), 30);
+    } catch (err) {
+      const code = err instanceof ApiError ? err.code || "" : "";
+      if (code === "resend_unavailable") {
+        // Account is missing or already verified: sign-in is the next step,
+        // not an error message.
+        showToast("That email is already verified — sign in instead.");
+        goToSignIn(true);
+        return;
+      }
+      setOtpError(friendlyAuthError(err));
+    } finally {
+      setResending(false);
+    }
+  }
+
   async function submitCode(code: string) {
     if (verifying || !email) return;
     if (code.length < OTP_CODE_LENGTH) {
@@ -92,13 +127,23 @@ export function VerifyScreen({
     setOtpError(null);
 
     try {
-      await postJSON("/auth/verify", { email, code });
+      const data = await postJSON<{ message?: string }>("/auth/verify", {
+        email,
+        code,
+      });
+      const alreadyVerified =
+        typeof data?.message === "string" &&
+        /already verified/i.test(data.message);
       const username = getPendingUsername();
       onVerified({
         title: "Email verified!",
-        detail: username
-          ? `Welcome to STUDYMW, ${username}! Sign in with your email and password to start downloading.`
-          : "Welcome to STUDYMW — sign in with your email and password to start downloading.",
+        detail: alreadyVerified
+          ? username
+            ? `Welcome back, ${username}. Sign in with your email and password to continue.`
+            : "This email is already verified — sign in with your email and password to continue."
+          : username
+            ? `Welcome to Study Malawi, ${username}! Sign in with your email and password to start downloading.`
+            : "Welcome to Study Malawi — sign in with your email and password to start downloading.",
         ctaLabel: "Continue to Login",
       });
     } catch (err) {
@@ -107,9 +152,26 @@ export function VerifyScreen({
       setTimeout(() => otpRef.current?.focusFirst(), 30);
       otpRef.current?.shake();
 
+      const code = err instanceof ApiError ? err.code || "" : "";
+      if (code === "account_missing") {
+        // Nothing to verify for that address — start over at sign-up.
+        showToast("That email is not registered — create an account first.");
+        router.replace("/signup");
+        return;
+      }
+      if (code === "code_expired") {
+        // Fixable: the 10-minute TTL ran out. Offer a fresh code instead of
+        // leaving the student stuck with an error they cannot act on.
+        setCodeExpired(true);
+        setSecondsLeft(0);
+        setOtpError(
+          "That code expired. Send a fresh one — we'll email a new 6-digit code.",
+        );
+        return;
+      }
       if (
-        err instanceof ApiError &&
-        (err.status === 429 || /expired/i.test(err.message))
+        code === "rate_limited" ||
+        (err instanceof ApiError && err.status === 429)
       ) {
         setSecondsLeft(0);
       }
@@ -117,69 +179,38 @@ export function VerifyScreen({
     }
   }
 
-  async function handleResend() {
-    if (secondsLeft > 0 || resending || !email) return;
-    setResending(true);
-    setOtpError(null);
-    try {
-      await postJSON("/auth/resend", { email });
-      showToast(`New 6-digit code sent to ${email}`);
-      setSecondsLeft(RESEND_SECONDS);
-    } catch (err) {
-      if (
-        err instanceof ApiError &&
-        /already verified|cannot resend/i.test(err.message)
-      ) {
-        showToast("That email is already verified — sign in below.");
-        router.push(`/login?email=${encodeURIComponent(email)}&verified=1`);
-        return;
-      }
-      setOtpError(friendlyAuthError(err));
-    } finally {
-      setResending(false);
-    }
-  }
-
   return (
-    <div className="flex min-h-0 flex-1 flex-col">
-      <HeroHeader title="Verify Email" />
+    <>
+      <HeroHeader short backHref="/signup" backLabel="Back to sign up" showBrand />
 
-      {/* Overlapping Rounded Bottom Sheet */}
-      <section className="relative z-20 -mt-6 flex flex-1 flex-col overflow-y-auto rounded-t-[28px] bg-white px-6 pt-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
-        <div className="flex items-start gap-3.5 rounded-2xl border border-line bg-field p-3.5">
-          <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-700/10 text-brand-700">
-            <svg
-              className="h-5 w-5"
-              fill="none"
-              viewBox="0 0 24 24"
-              stroke="currentColor"
-              strokeWidth={2}
-              aria-hidden="true"
-            >
-              <path
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-              />
-            </svg>
-          </div>
-          <div className="min-w-0">
-            <p className="text-sm font-semibold text-neutral-900">
+      <section className="panel anim">
+        <h1 className="h2">Verify Email</h1>
+
+        <div className="notice" style={{ marginTop: 16 }}>
+          <Mail size={18} strokeWidth={1.9} aria-hidden="true" />
+          <div style={{ minWidth: 0 }}>
+            <strong style={{ display: "block", fontWeight: 700, color: "var(--ink)" }}>
               Check your email inbox
-            </p>
-            <p className="mt-0.5 text-xs leading-relaxed text-neutral-600">
+            </strong>
+            <span>
               We sent a 6-digit verification code to{" "}
-              <span
-                id="verifyEmailDisplay"
-                className="break-all font-semibold text-neutral-900"
-              >
-                {email || "..."}
-              </span>
+              <strong id="verifyEmailDisplay" style={{ wordBreak: "break-all" }}>
+                {email || "…"}
+              </strong>
               . It can take a minute to arrive — if you don&apos;t see it, check
               your spam folder.
-            </p>
+            </span>
           </div>
         </div>
+
+        {codeExpired && (
+          <div className="notice ok" role="status" style={{ marginTop: 16 }}>
+            <span>
+              Need a new code? Use the resend button below and we&apos;ll send
+              one right away.
+            </span>
+          </div>
+        )}
 
         <form
           noValidate
@@ -188,12 +219,9 @@ export function VerifyScreen({
             if (verifying) return;
             void submitCode(digits.join(""));
           }}
-          className="mt-6 flex flex-col"
+          style={{ marginTop: 20 }}
         >
-          <label
-            htmlFor="otp-1"
-            className="mb-2.5 text-xs font-medium text-neutral-600"
-          >
+          <label htmlFor="otp-1" className="otp-label">
             Enter 6-digit code
           </label>
           <OtpInput
@@ -211,37 +239,30 @@ export function VerifyScreen({
             error={otpError}
             disabled={verifying}
           />
-          <p
-            id="otpError"
-            role="alert"
-            className={cn(
-              "mt-2 text-xs text-red-600",
-              !otpError && "hidden",
-            )}
-          >
-            {otpError ?? ""}
-          </p>
+          {otpError && <ErrorLine>{otpError}</ErrorLine>}
 
           <button
             type="submit"
             disabled={verifying}
-            className="mt-5 w-full rounded-full bg-linear-to-r from-brand-900 to-brand-500 py-3.5 text-[15px] font-semibold text-white shadow-md shadow-brand-700/20 transition hover:brightness-105 active:scale-[0.99] disabled:opacity-60"
+            className="btn btn-primary"
+            style={{ marginTop: 20 }}
           >
-            {verifying ? "Verifying..." : "Verify Email"}
+            {verifying && <Spinner />}
+            {verifying ? "Verifying…" : "Verify Email"}
           </button>
         </form>
 
         {/* Resend Countdown */}
-        <div className="mt-4 text-center text-xs text-neutral-600">
-          <span>Didn&apos;t receive the code?</span>
+        <div className="small-note">
+          <span>Didn&apos;t receive the code?</span>{" "}
           <button
             type="button"
+            className="linkish"
             disabled={secondsLeft > 0 || resending}
-            onClick={handleResend}
-            className="ml-1 font-semibold text-brand-700 transition hover:underline disabled:cursor-not-allowed disabled:text-neutral-400"
+            onClick={sendFreshCode}
           >
             {resending
-              ? "Sending..."
+              ? "Sending…"
               : secondsLeft > 0
                 ? `Resend in ${secondsLeft}s`
                 : "Resend code"}
@@ -249,17 +270,17 @@ export function VerifyScreen({
         </div>
 
         {/* Back to Sign Up */}
-        <p className="mt-auto pt-5 text-center text-xs text-neutral-700">
-          <span>Wrong email?</span>
+        <div className="panel-foot">
+          <span>Wrong email?</span>{" "}
           <button
             type="button"
+            className="linkish"
             onClick={() => router.push("/signup")}
-            className="ml-1 font-semibold text-brand-700 hover:underline"
           >
             Change email
           </button>
-        </p>
+        </div>
       </section>
-    </div>
+    </>
   );
 }
