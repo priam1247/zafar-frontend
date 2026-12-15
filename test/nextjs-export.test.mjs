@@ -351,6 +351,7 @@ test("Mobile navigation, drawer, settings return, home icons, and owner maintena
   assert.ok(admin.includes("admin-tabs-wrap") && admin.includes("tabs.scrollWidth > tabs.clientWidth + 1"));
   assert.ok(css.includes(".admin-tabs-wrap.has-more-tabs::after"));
   assert.ok(css.includes("grid-template-columns: repeat(6, minmax(0, 1fr))"));
+  assert.ok(css.includes("--danger: var(--red)") && css.includes("--danger-soft: var(--red-soft)"));
   assert.ok(css.includes("white-space: nowrap") && css.includes("min-height: 44px"));
   assert.ok(css.includes(".home-quick-icon { width: 38px; height: 38px; border-radius: 0; color: #000; background: transparent; }"));
 });

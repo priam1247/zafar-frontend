@@ -54,6 +54,8 @@
   --amber-soft: #f9efe7;
   --red: #b3261e;
   --red-soft: #fae7e4;
+  --danger: var(--red);
+  --danger-soft: var(--red-soft);
   --line: #e2e2df;
   --field-line: #e2e2df;
   --font-display: var(--font-bricolage), "Avenir Next", "Segoe UI",
