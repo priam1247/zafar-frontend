@@ -125,12 +125,20 @@ test("Next.js static export generates all routes and Cloudflare files in web/", 
   }
 });
 
+test("Development output stays separate from the static export and accepts preview origins", () => {
+  const nextConfig = fs.readFileSync(path.join(ROOT, "next.config.ts"), "utf8");
+  assert.ok(nextConfig.includes('process.env.NODE_ENV === "development" ? ".next" : "web"'));
+  assert.ok(nextConfig.includes('"localhost"') && nextConfig.includes('"127.0.0.1"'));
+  assert.ok(nextConfig.includes('"*.e2b.app"'));
+});
+
 test("Domain root (/) and Auth pages (Login, Sign Up, Verify Email) render real HTML", () => {
   const rootHtml = fs.readFileSync(path.join(WEB, "index.html"), "utf8");
   assert.ok(
     !rootHtml.includes("__next_error__"),
     "web/index.html must not be a Next.js redirect error shell",
   );
+  assert.doesNotMatch(rootHtml, /class="toast"/, "the static shell must not paint an empty toast pill");
   assert.ok(
     rootHtml.includes("Login") && rootHtml.includes("Continue with Google"),
     "web/index.html renders the Login landing screen directly",
@@ -339,6 +347,8 @@ test("Mobile navigation, drawer, settings return, home icons, and owner maintena
   assert.ok(settings.includes('href={withPreview("/home")}') && settings.includes("Back to Home"));
   assert.ok(admin.includes('role="switch"') && admin.includes("aria-checked={maintenance}"));
   assert.ok(admin.includes("setMaintenance((enabled) => !enabled)"));
+  assert.ok(admin.includes("admin-tabs-wrap") && admin.includes("tabs.scrollWidth > tabs.clientWidth + 1"));
+  assert.ok(css.includes(".admin-tabs-wrap.has-more-tabs::after"));
   assert.ok(css.includes("grid-template-columns: repeat(6, minmax(0, 1fr))"));
   assert.ok(css.includes("white-space: nowrap") && css.includes("min-height: 44px"));
   assert.ok(css.includes(".home-quick-icon { width: 38px; height: 38px; border-radius: 0; color: #000; background: transparent; }"));
@@ -368,6 +378,7 @@ test("Mobile viewport and functional audit regressions are guarded", () => {
   const verify = fs.readFileSync(path.join(SRC, "components/VerifyScreen.tsx"), "utf8");
   const api = fs.readFileSync(path.join(SRC, "lib/api.ts"), "utf8");
   const admin = fs.readFileSync(path.join(SRC, "components/AdminScreen.tsx"), "utf8");
+  const toast = fs.readFileSync(path.join(SRC, "components/ToastProvider.tsx"), "utf8");
   assert.ok(css.includes(".topbar-actions") && css.includes("flex-wrap: nowrap"));
   assert.ok(css.includes("grid-template-columns: minmax(0, 1fr)"));
   assert.ok(css.includes(".home-category-copy small") && css.includes("overflow-wrap: anywhere"));
@@ -386,6 +397,8 @@ test("Mobile viewport and functional audit regressions are guarded", () => {
   assert.ok(verify.includes("if (!ready)"));
   assert.ok(admin.includes("panelLoadSeqRef") && !admin.includes('a.target = "_blank"'));
   assert.ok(admin.includes("ref={active ? activeAdminTabRef : null}"));
+  assert.ok(toast.includes("AnimatePresence") && toast.includes("visible && message.trim()"));
+  assert.ok(toast.includes("if (!msg.trim()) return;"));
 });
 
 test("Auth forms keep the PR #64 hero visible and scroll long forms inside the sheet", () => {
@@ -396,6 +409,8 @@ test("Auth forms keep the PR #64 hero visible and scroll long forms inside the s
   assert.ok(authSource.includes('title={isLogin ? "Login" : "Sign Up"}'));
   assert.ok(authSource.includes("priority") && heroSource.includes('priority ? "eager"') && heroSource.includes('priority ? "high"'));
   assert.ok(css.includes(".auth-viewport > .panel") && css.includes("overflow-y: auto"));
+  const authPanelCss = css.match(/\.auth-viewport > \.panel\s*\{([^}]*)\}/)?.[1] || "";
+  assert.match(authPanelCss, /margin-top:\s*0;/);
   assert.ok(css.includes("min-height: 0") && css.includes("height: clamp(260px, 42dvh, 380px)"));
   assert.ok(css.includes("@media (max-height: 700px)") && css.includes(".auth-signup-panel .small-note"));
 });

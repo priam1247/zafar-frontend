@@ -8,7 +8,7 @@ import {
   useRef,
   useState,
 } from "react";
-import { MotionConfig, motion } from "motion/react";
+import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { retireLegacyServiceWorker, warmUpBackend } from "@/lib/api";
 
 type ToastContextValue = {
@@ -38,6 +38,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const showToast = useCallback((msg: string) => {
+    if (!msg.trim()) return;
     if (timer.current) clearTimeout(timer.current);
     setMessage(msg);
     setVisible(true);
@@ -48,16 +49,23 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={{ showToast }}>
       <MotionConfig reducedMotion="user">
         {children}
-        {/* Flat blaqua pill above the safe-area / home indicator & tab bar */}
-        <motion.div
-          role="status"
-          aria-live="polite"
-          animate={{ opacity: visible ? 1 : 0 }}
-          transition={{ duration: 0.2 }}
-          className="toast"
-        >
-          {message}
-        </motion.div>
+        {/* Mount only while a message is visible so SSR never paints an empty pill. */}
+        <AnimatePresence initial={false}>
+          {visible && message.trim() && (
+            <motion.div
+              key="toast"
+              role="status"
+              aria-live="polite"
+              initial={{ opacity: 0, y: 6 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, y: 6 }}
+              transition={{ duration: 0.18 }}
+              className="toast"
+            >
+              {message}
+            </motion.div>
+          )}
+        </AnimatePresence>
       </MotionConfig>
     </ToastContext.Provider>
   );
