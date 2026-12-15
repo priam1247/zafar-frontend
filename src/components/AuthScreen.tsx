@@ -560,253 +560,250 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
 
   return (
     <>
-      <HeroHeader
-        short={!isLogin}
-        compact={isLogin}
-        showBrand
-        backHref={isLogin ? undefined : "/"}
-        backLabel="Back to sign in"
-      />
+      <div className="auth-viewport">
+        <HeroHeader
+          title={isLogin ? "Login" : "Sign Up"}
+          priority
+          showBrand
+          backHref={isLogin ? undefined : withPreview("/")}
+          backLabel="Back to sign in"
+        />
 
-      <section className={isLogin ? "panel anim auth-login-panel" : "panel anim"}>
-        <h1 className="h2">{isLogin ? "Welcome back" : "Create your free account"}</h1>
-        <p className="sub">
-          {isLogin
-            ? "Sign in to continue to your library."
-            : "All we need is an email and a password — the library is yours."}
-        </p>
+        <section
+          className={`panel anim auth-form-panel ${isLogin ? "auth-login-panel" : "auth-signup-panel"}`}
+        >
 
-        {banner && banner.tone === "error" && (
-          <div style={{ marginTop: 16 }}>
-            <ErrorLine>{banner.text}</ErrorLine>
-          </div>
-        )}
-        {banner && banner.tone === "info" && (
-          <p className="notice" role="status" style={{ marginTop: 16 }}>
-            <AlertMark />
-            <span>{banner.text}</span>
-          </p>
-        )}
-        {banner && banner.tone === "ok" && (
-          <p className="notice ok" role="status" style={{ marginTop: 16 }}>
-            <CircleCheck size={16} strokeWidth={2} aria-hidden="true" />
-            <span>{banner.text}</span>
-          </p>
-        )}
+          {banner && banner.tone === "error" && (
+            <div style={{ marginTop: 16 }}>
+              <ErrorLine>{banner.text}</ErrorLine>
+            </div>
+          )}
+          {banner && banner.tone === "info" && (
+            <p className="notice" role="status" style={{ marginTop: 16 }}>
+              <AlertMark />
+              <span>{banner.text}</span>
+            </p>
+          )}
+          {banner && banner.tone === "ok" && (
+            <p className="notice ok" role="status" style={{ marginTop: 16 }}>
+              <CircleCheck size={16} strokeWidth={2} aria-hidden="true" />
+              <span>{banner.text}</span>
+            </p>
+          )}
 
-        {!pendingMfa && (
-          <>
-            <div
-              className="google-wrap"
-              data-google-ready={googleReady ? "true" : undefined}
-              data-google-pending={googlePending ? "true" : undefined}
-              aria-busy={googlePending}
-            >
-              {!googleReady && (
-                <button
-                  type="button"
-                  disabled={googlePending}
-                  onClick={handleFallbackGoogleClick}
-                  className="btn btn-outline google-fallback"
-                >
-                  <GoogleIcon />
-                  {googlePending ? "Signing in…" : "Continue with Google"}
-                </button>
-              )}
-              <div
-                ref={googleOverlayRef}
-                className="google-slot"
-                role="group"
-                aria-label="Continue with Google"
-                aria-busy={googlePending}
-                inert={googlePending}
+          <form noValidate onSubmit={handleSubmit}>
+            {/* Username (Sign Up only — stored as the account display name) */}
+            {mode === "signup" && (
+              <TextField
+                id="username"
+                name="username"
+                label="Username"
+                value={username}
+                onChange={(v) => {
+                  setUsername(v);
+                  clearFieldError("username");
+                }}
+                autoComplete="username"
+                enterKeyHint="next"
+                error={errors.username}
+                inputRef={usernameRef}
+                onKeyDown={handleUsernameKeyDown}
               />
-              {googlePending && (
-                <span className="sr-only" role="status">
-                  Signing in with Google…
-                </span>
-              )}
-            </div>
-
-            <div className="divider">or use email</div>
-          </>
-        )}
-
-        <form noValidate onSubmit={handleSubmit}>
-          {/* Username (Sign Up only — stored as the account display name) */}
-          {mode === "signup" && (
-            <TextField
-              id="username"
-              name="username"
-              label="Username"
-              value={username}
-              onChange={(v) => {
-                setUsername(v);
-                clearFieldError("username");
-              }}
-              autoComplete="username"
-              enterKeyHint="next"
-              error={errors.username}
-              inputRef={usernameRef}
-              onKeyDown={handleUsernameKeyDown}
-            />
-          )}
-
-          {/* Email / identifier */}
-          <TextField
-            id="email"
-            name="email"
-            label={isLogin ? "Email or username" : "Email address"}
-            type={isLogin ? "text" : "email"}
-            icon={Mail}
-            value={email}
-            onChange={(v) => {
-              setEmail(v);
-              clearFieldError("email");
-            }}
-            inputMode="email"
-            autoComplete={isLogin ? "username" : "email"}
-            enterKeyHint="next"
-            placeholder={isLogin ? "you@gmail.com" : "you@gmail.com"}
-            error={errors.email}
-            wrapperClassName={isLogin ? "mt20" : ""}
-            inputRef={emailRef}
-            onKeyDown={handleEmailKeyDown}
-          />
-
-          {/* Password */}
-          <PasswordField
-            id="password"
-            label={isLogin ? "Password" : "Create a password"}
-            value={password}
-            onChange={(v) => {
-              setPassword(v);
-              clearFieldError("password");
-            }}
-            autoComplete={isLogin ? "current-password" : "new-password"}
-            placeholder={isLogin ? "Your password" : "At least 8 characters"}
-            enterKeyHint={isLogin ? "done" : "next"}
-            error={errors.password}
-            inputRef={passwordRef}
-          >
-            {!isLogin && password && (
-              <StrengthMeter score={strengthScore(password)} />
             )}
-          </PasswordField>
 
-          {/* Admin 2FA TOTP field — hidden for students, revealed only when the backend asks */}
-          {isLogin && pendingMfa && (
+            {/* Email / identifier */}
             <TextField
-              id="totpCode"
-              name="totp_code"
-              label="6-digit authenticator code"
-              value={totpCode}
+              id="email"
+              name="email"
+              label={isLogin ? "Email or username" : "Email address"}
+              type={isLogin ? "text" : "email"}
+              icon={Mail}
+              value={email}
               onChange={(v) => {
-                setTotpCode(v.replace(/\D/g, "").slice(0, 6));
-                clearFieldError("totp");
+                setEmail(v);
+                clearFieldError("email");
               }}
-              inputMode="numeric"
-              maxLength={6}
-              autoComplete="one-time-code"
-              enterKeyHint="done"
-              error={errors.totp}
-              inputRef={totpRef}
+              inputMode="email"
+              autoComplete={isLogin ? "username" : "email"}
+              enterKeyHint="next"
+              placeholder={isLogin ? "you@gmail.com" : "you@gmail.com"}
+              error={errors.email}
+              wrapperClassName={isLogin ? "mt20" : ""}
+              inputRef={emailRef}
+              onKeyDown={handleEmailKeyDown}
             />
-          )}
 
-          {/* Forgot password (Login only) */}
-          {isLogin && (
-            <div className="link-row">
-              <span />
-              <Link
-                href={withPreview(
-                  email.trim()
-                    ? `/forgot-password?email=${encodeURIComponent(email.trim())}`
-                    : "/forgot-password",
-                )}
-              >
-                Forgot password?
-              </Link>
-            </div>
-          )}
-
-          {/* Terms consent (Sign Up only) */}
-          {mode === "signup" && (
-            <div>
-              <label className="terms" htmlFor="termsCheckbox">
-                <input
-                  id="termsCheckbox"
-                  type="checkbox"
-                  checked={terms}
-                  onChange={(e) => {
-                    setTerms(e.target.checked);
-                    clearFieldError("terms");
-                  }}
-                  aria-describedby="termsError"
-                />
-                <span>
-                  I agree to the{" "}
-                  <button
-                    type="button"
-                    className="linkish"
-                    onClick={() => setLegalDoc("terms")}
-                  >
-                    Terms of Service
-                  </button>{" "}
-                  and{" "}
-                  <button
-                    type="button"
-                    className="linkish"
-                    onClick={() => setLegalDoc("privacy")}
-                  >
-                    Privacy Policy
-                  </button>
-                </span>
-              </label>
-              {errors.terms && (
-                <p className="msg-error" id="termsError" role="alert">
-                  <AlertMark /> {errors.terms}
-                </p>
+            {/* Password */}
+            <PasswordField
+              id="password"
+              label={isLogin ? "Password" : "Create a password"}
+              value={password}
+              onChange={(v) => {
+                setPassword(v);
+                clearFieldError("password");
+              }}
+              autoComplete={isLogin ? "current-password" : "new-password"}
+              placeholder={isLogin ? "Your password" : "At least 8 characters"}
+              enterKeyHint={isLogin ? "done" : "next"}
+              error={errors.password}
+              inputRef={passwordRef}
+            >
+              {!isLogin && password && (
+                <StrengthMeter score={strengthScore(password)} />
               )}
-            </div>
+            </PasswordField>
+
+            {/* Admin 2FA TOTP field — hidden for students, revealed only when the backend asks */}
+            {isLogin && pendingMfa && (
+              <TextField
+                id="totpCode"
+                name="totp_code"
+                label="6-digit authenticator code"
+                value={totpCode}
+                onChange={(v) => {
+                  setTotpCode(v.replace(/\D/g, "").slice(0, 6));
+                  clearFieldError("totp");
+                }}
+                inputMode="numeric"
+                maxLength={6}
+                autoComplete="one-time-code"
+                enterKeyHint="done"
+                error={errors.totp}
+                inputRef={totpRef}
+              />
+            )}
+
+            {/* Forgot password (Login only) */}
+            {isLogin && (
+              <div className="link-row">
+                <span />
+                <Link
+                  href={withPreview(
+                    email.trim()
+                      ? `/forgot-password?email=${encodeURIComponent(email.trim())}`
+                      : "/forgot-password",
+                  )}
+                >
+                  Forgot password?
+                </Link>
+              </div>
+            )}
+
+            {/* Terms consent (Sign Up only) */}
+            {mode === "signup" && (
+              <div>
+                <label className="terms" htmlFor="termsCheckbox">
+                  <input
+                    id="termsCheckbox"
+                    type="checkbox"
+                    checked={terms}
+                    onChange={(e) => {
+                      setTerms(e.target.checked);
+                      clearFieldError("terms");
+                    }}
+                    aria-describedby="termsError"
+                  />
+                  <span>
+                    I agree to the{" "}
+                    <button
+                      type="button"
+                      className="linkish"
+                      onClick={() => setLegalDoc("terms")}
+                    >
+                      Terms of Service
+                    </button>{" "}
+                    and{" "}
+                    <button
+                      type="button"
+                      className="linkish"
+                      onClick={() => setLegalDoc("privacy")}
+                    >
+                      Privacy Policy
+                    </button>
+                  </span>
+                </label>
+                {errors.terms && (
+                  <p className="msg-error" id="termsError" role="alert">
+                    <AlertMark /> {errors.terms}
+                  </p>
+                )}
+              </div>
+            )}
+
+            <button
+              className="btn btn-primary"
+              type="submit"
+              disabled={submitting}
+              style={{ marginTop: mode === "signup" ? 12 : 0 }}
+            >
+              {submitting && <Spinner />}
+              {submitting
+                ? isLogin
+                  ? "Signing you in…"
+                  : "Creating your account…"
+                : isLogin
+                  ? "Sign in"
+                  : "Create my account"}
+            </button>
+          </form>
+
+          {!pendingMfa && (
+            <>
+              <div className="divider">or use Google</div>
+              <div
+                className="google-wrap"
+                data-google-ready={googleReady ? "true" : undefined}
+                data-google-pending={googlePending ? "true" : undefined}
+                aria-busy={googlePending}
+              >
+                {!googleReady && (
+                  <button
+                    type="button"
+                    disabled={googlePending}
+                    onClick={handleFallbackGoogleClick}
+                    className="btn btn-outline google-fallback"
+                  >
+                    <GoogleIcon />
+                    {googlePending ? "Signing in…" : "Continue with Google"}
+                  </button>
+                )}
+                <div
+                  ref={googleOverlayRef}
+                  className="google-slot"
+                  role="group"
+                  aria-label="Continue with Google"
+                  aria-busy={googlePending}
+                  inert={googlePending}
+                />
+                {googlePending && (
+                  <span className="sr-only" role="status">
+                    Signing in with Google…
+                  </span>
+                )}
+              </div>
+            </>
           )}
 
-          <button
-            className="btn btn-primary"
-            type="submit"
-            disabled={submitting}
-            style={{ marginTop: mode === "signup" ? 20 : 0 }}
-          >
-            {submitting && <Spinner />}
-            {submitting
-              ? isLogin
-                ? "Signing you in…"
-                : "Creating your account…"
-              : isLogin
-                ? "Sign in"
-                : "Create my account"}
-          </button>
-        </form>
+          <div className="panel-foot">
+            {isLogin ? (
+              <>
+                New to Study Malawi? <Link href={withPreview("/signup")}>Create your account</Link>
+              </>
+            ) : (
+              <>
+                Already have an account? <Link href={withPreview("/login")}>Sign in</Link>
+              </>
+            )}
+          </div>
 
-        <div className="panel-foot">
-          {isLogin ? (
-            <>
-              New to Study Malawi? <Link href="/signup">Create your account</Link>
-            </>
-          ) : (
-            <>
-              Already have an account? <Link href="/login">Sign in</Link>
-            </>
-          )}
-        </div>
-
-        <p className="small-note">
-          Real past papers, marking keys, books and notes.{" "}
-          <span style={{ color: "var(--primary-deep)", fontWeight: 700 }}>
-            Free, every day.
-          </span>
-        </p>
-      </section>
+          <p className="small-note">
+            Real past papers, marking keys, books and notes.{" "}
+            <span style={{ color: "var(--primary-deep)", fontWeight: 700 }}>
+              Free, every day.
+            </span>
+          </p>
+        </section>
+      </div>
 
       <LegalModal open={legalDoc} onClose={() => setLegalDoc(null)} />
     </>

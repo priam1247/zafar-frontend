@@ -2756,26 +2756,10 @@ select.select-clean {
   .home-featured-card { padding: 12px; }
 }
 
-/* Compact phone sign-in: keep the primary action and account switch in the first viewport. */
+/* Compact phone sign-in fields while keeping the photo header full-sized. */
 @media (max-width: 600px) {
-  .hero-login {
-    height: clamp(140px, 22dvh, 180px);
-  }
-
-  .panel.auth-login-panel {
-    margin-top: -32px;
+  .auth-login-panel {
     padding: 16px 20px max(12px, env(safe-area-inset-bottom));
-  }
-
-  .auth-login-panel .h2 {
-    font-size: 22px;
-    line-height: 1.1;
-  }
-
-  .auth-login-panel .sub {
-    margin-top: 4px;
-    font-size: 14px;
-    line-height: 1.35;
   }
 
   .auth-login-panel .google-wrap {
@@ -3140,5 +3124,132 @@ select.select-clean {
   .admin-moderation-row > button {
     min-height: 44px;
     margin-left: auto;
+  }
+}
+
+/* Keep the auth hero visible while the form scrolls inside its own sheet. */
+.auth-viewport {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  width: 100%;
+  height: 100vh;
+  height: 100dvh;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--bg);
+}
+
+.auth-viewport > .hero {
+  flex: 0 0 auto;
+  height: clamp(260px, 42dvh, 380px);
+  min-height: 0;
+  overflow: hidden;
+  background: var(--ink);
+}
+
+.auth-viewport > .hero img {
+  display: block;
+}
+
+.auth-viewport .hero-scrim {
+  background: linear-gradient(
+    to top,
+    rgb(0 0 0 / 0.72),
+    rgb(0 0 0 / 0.14) 58%,
+    rgb(0 0 0 / 0.24)
+  );
+}
+
+.hero-copy {
+  position: absolute;
+  z-index: 2;
+  right: 24px;
+  bottom: 44px;
+  left: 24px;
+  color: #fff;
+}
+
+.hero-kicker {
+  margin: 0 0 7px;
+  color: rgb(255 255 255 / 0.94);
+  font-size: 11px;
+  font-weight: 750;
+  letter-spacing: 0.22em;
+}
+
+.hero-title {
+  margin: 0;
+  color: #fff;
+  font-family: var(--font-display);
+  font-size: clamp(32px, 8vw, 38px);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  line-height: 1;
+}
+
+.auth-viewport > .panel {
+  flex: 1 1 auto;
+  min-height: 0;
+  margin-top: -24px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
+  padding: 22px 24px max(24px, env(safe-area-inset-bottom));
+}
+
+.auth-form-panel .google-wrap {
+  margin-top: 0;
+}
+
+@media (max-height: 700px) {
+  .auth-viewport > .hero {
+    height: clamp(220px, 42dvh, 280px);
+  }
+
+  .auth-form-panel {
+    padding-top: 16px;
+  }
+
+  .auth-form-panel .field {
+    margin-bottom: 10px;
+  }
+
+  .auth-form-panel .field > label {
+    margin-bottom: 4px;
+    line-height: 18px;
+  }
+
+  .auth-form-panel .control input {
+    height: 48px;
+  }
+
+  .auth-form-panel .divider {
+    margin: 12px 0;
+  }
+
+  .auth-form-panel .panel-foot {
+    margin-top: 12px;
+    padding-top: 12px;
+  }
+
+  .auth-signup-panel .small-note {
+    display: none;
+  }
+
+  .auth-form-panel > div[style*="margin-top"],
+  .auth-form-panel > .notice {
+    margin-top: 8px !important;
+  }
+}
+
+@media (max-height: 500px) {
+  .auth-viewport > .hero {
+    height: 200px;
+  }
+
+  .hero-copy {
+    bottom: 34px;
   }
 }
