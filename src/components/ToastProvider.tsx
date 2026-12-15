@@ -8,7 +8,6 @@ import {
   useRef,
   useState,
 } from "react";
-import { AnimatePresence, MotionConfig, motion } from "motion/react";
 import { retireLegacyServiceWorker, warmUpBackend } from "@/lib/api";
 
 type ToastContextValue = {
@@ -35,6 +34,9 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     warmUpBackend();
     retireLegacyServiceWorker();
+    return () => {
+      if (timer.current) clearTimeout(timer.current);
+    };
   }, []);
 
   const showToast = useCallback((msg: string) => {
@@ -47,26 +49,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
 
   return (
     <ToastContext.Provider value={{ showToast }}>
-      <MotionConfig reducedMotion="user">
-        {children}
-        {/* Mount only while a message is visible so SSR never paints an empty pill. */}
-        <AnimatePresence initial={false}>
-          {visible && message.trim() && (
-            <motion.div
-              key="toast"
-              role="status"
-              aria-live="polite"
-              initial={{ opacity: 0, y: 6 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 6 }}
-              transition={{ duration: 0.18 }}
-              className="toast"
-            >
-              {message}
-            </motion.div>
-          )}
-        </AnimatePresence>
-      </MotionConfig>
+      {children}
+      {/* Render the notification only when it has content; no motion runtime is needed. */}
+      {visible && message.trim() && (
+        <div key={message} role="status" aria-live="polite" className="toast">
+          {message}
+        </div>
+      )}
     </ToastContext.Provider>
   );
 }
