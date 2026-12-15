@@ -294,6 +294,23 @@ test("Static preview server serves /, clean paths, and 301-redirects legacy .htm
   assert.equal(missingRes.status, 404);
 });
 
+test("Mobile navigation, drawer, settings return, home icons, and owner maintenance controls are usable", () => {
+  const shell = fs.readFileSync(path.join(SRC, "components/AppShell.tsx"), "utf8");
+  const settings = fs.readFileSync(path.join(SRC, "components/SettingsScreen.tsx"), "utf8");
+  const admin = fs.readFileSync(path.join(SRC, "components/AdminScreen.tsx"), "utf8");
+  const css = fs.readFileSync(path.join(SRC, "app/globals.css"), "utf8");
+  assert.ok(shell.includes('className="tabbar"') && shell.includes("<span>{shortLabel}</span>"));
+  assert.ok(shell.includes('shortLabel: "Marking Keys"'));
+  assert.ok(shell.includes('body.style.position = "fixed"') && shell.includes("window.scrollTo(0, scrollY)"));
+  assert.ok(css.includes("overscroll-behavior: contain"));
+  assert.ok(settings.includes('href="/home"') && settings.includes("Back to Home"));
+  assert.ok(admin.includes('role="switch"') && admin.includes("aria-checked={maintenance}"));
+  assert.ok(admin.includes("setMaintenance((enabled) => !enabled)"));
+  assert.ok(css.includes("grid-template-columns: repeat(5, minmax(0, 1fr))"));
+  assert.ok(css.includes("white-space: nowrap") && css.includes("min-height: 44px"));
+  assert.ok(css.includes(".home-quick-icon { width: 38px; height: 38px; border-radius: 0; color: #000; background: transparent; }"));
+});
+
 test("Mobile sign-in is compact enough to show both auth actions without a long scroll", () => {
   const authSource = fs.readFileSync(path.join(SRC, "components/AuthScreen.tsx"), "utf8");
   const heroSource = fs.readFileSync(path.join(SRC, "components/HeroHeader.tsx"), "utf8");
