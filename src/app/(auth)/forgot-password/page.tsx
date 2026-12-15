@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { PhoneShell } from "@/components/PhoneShell";
 import { ForgotPasswordScreen } from "@/components/ForgotPasswordScreen";
 
 export const metadata: Metadata = {
@@ -6,5 +7,9 @@ export const metadata: Metadata = {
 };
 
 export default function ForgotPasswordPage() {
-  return <ForgotPasswordScreen />;
+  return (
+    <PhoneShell>
+      <ForgotPasswordScreen />
+    </PhoneShell>
+  );
 }

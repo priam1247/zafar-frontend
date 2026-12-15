@@ -2,7 +2,6 @@
 
 import { forwardRef, useImperativeHandle, useRef } from "react";
 import { motion, useAnimationControls } from "motion/react";
-import { cn } from "@/lib/utils";
 
 export const OTP_CODE_LENGTH = 6;
 
@@ -24,6 +23,7 @@ type OtpInputProps = {
 /**
  * Shared 6-digit OTP input row with auto-advance, Backspace step-back,
  * clipboard paste normalisation, and Motion horizontal error shake.
+ * Styled with the blueprint `.otp-grid` / `.otp-box` rules (globals.css).
  */
 export const OtpInput = forwardRef<OtpInputHandle, OtpInputProps>(
   function OtpInput(
@@ -102,7 +102,7 @@ export const OtpInput = forwardRef<OtpInputHandle, OtpInputProps>(
         onPaste={handlePaste}
         role="group"
         aria-label={groupLabel}
-        className="grid grid-cols-6 gap-2"
+        className="otp-grid"
       >
         {digits.map((digit, i) => (
           <input
@@ -118,12 +118,10 @@ export const OtpInput = forwardRef<OtpInputHandle, OtpInputProps>(
             value={digit}
             autoComplete={i === 0 ? "one-time-code" : undefined}
             aria-label={`Digit ${i + 1}`}
+            aria-invalid={error && !digit ? "true" : undefined}
             onChange={(e) => handleDigitChange(i, e.target.value)}
             onKeyDown={(e) => handleKeyDown(i, e)}
-            className={cn(
-              "h-13 w-full rounded-xl border bg-field text-center text-lg font-semibold text-neutral-900 transition focus:border-brand-700 focus:bg-white focus:outline-none focus:ring-3 focus:ring-brand-700/15 disabled:opacity-60",
-              error && !digit ? "border-red-500" : "border-line",
-            )}
+            className={`otp-box ${error && !digit ? "has-error" : ""}`}
           />
         ))}
       </motion.div>

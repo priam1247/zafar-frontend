@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
+import { X } from "lucide-react";
 import { AppShell } from "./AppShell";
 import { useToast } from "./ToastProvider";
 import {
@@ -503,79 +504,71 @@ export function AdminScreen() {
   return (
     <AppShell
       activeTab="admin"
-      eyebrow="STUDYMW ADMIN"
+      eyebrow="STUDY MALAWI ADMIN"
       title="Admin Portal"
       subtitle={
         adminMe?.role
           ? `Signed in as ${adminMe.email || adminMe.name || "administrator"} (${ROLE_NAMES[adminMe.role]}).`
-          : "Role-gated administration for STUDYMW."
+          : "Role-gated administration for Study Malawi."
       }
       wide
     >
       {/* Honest Gate States (never invents fake numbers) */}
       {gateState === "checking" && (
-        <div className="py-12 text-center text-xs font-semibold text-neutral-500">
-          Checking administrator access…
+        <div className="state" aria-busy="true">
+          <span className="spinner" aria-hidden="true" />
+          <p style={{ marginTop: 12 }}>Checking administrator access…</p>
         </div>
       )}
 
       {gateState === "signin" && (
-        <div className="mx-auto my-8 max-w-md rounded-2xl border border-line bg-field p-6 text-center">
-          <h2 className="text-base font-bold text-neutral-900">
-            Sign in first
-          </h2>
-          <p className="mt-1.5 text-xs leading-relaxed text-neutral-600">
-            The admin portal uses your STUDYMW account. Sign in, then open this
-            page again.
+        <div className="state">
+          <h2>Sign in first</h2>
+          <p>
+            The admin portal uses your Study Malawi account. Sign in, then open
+            this page again.
           </p>
-          <Link
-            href="/login?switch=1"
-            className="mt-4 inline-block rounded-full bg-linear-to-r from-brand-900 to-brand-500 px-5 py-2.5 text-xs font-semibold text-white"
-          >
-            Sign in
-          </Link>
+          <div className="actions">
+            <Link href="/login?switch=1" className="btn btn-primary btn-sm">
+              Sign in
+            </Link>
+          </div>
         </div>
       )}
 
       {gateState === "forbidden" && (
-        <div className="mx-auto my-8 max-w-md rounded-2xl border border-line bg-field p-6 text-center">
-          <h2 className="text-base font-bold text-neutral-900">
-            This area is for administrators
-          </h2>
-          <p className="mt-1.5 text-xs leading-relaxed text-neutral-600">
+        <div className="state">
+          <h2>This area is for administrators</h2>
+          <p>
             Your account does not have an admin role (owner, editor, or viewer).
           </p>
-          <Link
-            href="/books"
-            className="mt-4 inline-block rounded-full border border-line bg-white px-5 py-2.5 text-xs font-semibold text-neutral-800"
-          >
-            Back to Library
-          </Link>
+          <div className="actions">
+            <Link href="/books" className="btn btn-outline btn-sm">
+              Back to Library
+            </Link>
+          </div>
         </div>
       )}
 
       {gateState === "missing" && (
-        <div className="mx-auto my-8 max-w-lg rounded-2xl border border-amber-200 bg-amber-50 p-6 text-center">
-          <h2 className="text-base font-bold text-amber-950">
-            The admin API isn&apos;t deployed on this server yet
-          </h2>
-          <p className="mt-1.5 text-xs leading-relaxed text-amber-900">
+        <div className="state warn">
+          <h2>The admin API isn&apos;t deployed on this server yet</h2>
+          <p>
             Nothing on this screen is invented — when the backend deploys{" "}
-            <code className="font-mono">/admin/*</code>, live metrics, users,
-            and requests appear automatically.
+            <code style={{ fontFamily: "ui-monospace, Menlo, monospace" }}>
+              /admin/*
+            </code>
+            , live metrics, users, and requests appear automatically.
           </p>
-          <div className="mt-4 flex justify-center gap-2">
+          <div className="actions">
             <button
               type="button"
               onClick={() => void bootAdmin()}
-              className="rounded-full bg-brand-900 px-4 py-2 text-xs font-semibold text-white"
+              className="btn btn-primary btn-sm"
             >
               Check again
             </button>
-            <Link
-              href="/books"
-              className="rounded-full border border-amber-300 bg-white px-4 py-2 text-xs font-semibold text-amber-950"
-            >
+            <Link href="/books" className="btn btn-outline btn-sm">
               Back to Library
             </Link>
           </div>
@@ -583,28 +576,28 @@ export function AdminScreen() {
       )}
 
       {gateState === "offline" && (
-        <div className="mx-auto my-8 max-w-md rounded-2xl border border-red-200 bg-red-50 p-6 text-center">
-          <h2 className="text-base font-bold text-red-900">
-            Could not reach the admin API
-          </h2>
-          <p className="mt-1.5 text-xs text-red-700">{gateErr}</p>
-          <button
-            type="button"
-            onClick={() => void bootAdmin()}
-            className="mt-4 rounded-full bg-brand-900 px-5 py-2.5 text-xs font-semibold text-white"
-          >
-            Try again
-          </button>
+        <div className="state alert">
+          <h2>Could not reach the admin API</h2>
+          <p>{gateErr}</p>
+          <div className="actions">
+            <button
+              type="button"
+              onClick={() => void bootAdmin()}
+              className="btn btn-primary btn-sm"
+            >
+              Try again
+            </button>
+          </div>
         </div>
       )}
 
-      {/* Ready State: Role-Filtered Tabs */}
+      {/* Ready state: role-filtered tabs */}
       {gateState === "ready" && (
         <>
           <div
             role="tablist"
             aria-label="Admin sections"
-            className="no-scrollbar -mx-4 mb-6 flex items-center gap-2 overflow-x-auto border-b border-line px-4 pb-3 sm:mx-0 sm:px-0"
+            className="dash-tabs scroll"
           >
             {allowedTabs.map((t) => {
               const active = activeTab === t.id;
@@ -615,12 +608,7 @@ export function AdminScreen() {
                   role="tab"
                   aria-selected={active}
                   onClick={() => setActiveTab(t.id)}
-                  className={cn(
-                    "shrink-0 rounded-full px-4 py-2 text-xs font-semibold transition",
-                    active
-                      ? "bg-linear-to-r from-brand-900 to-brand-500 text-white shadow-sm"
-                      : "border border-line bg-field text-neutral-700 hover:bg-white",
-                  )}
+                  className={active ? "on" : ""}
                 >
                   {t.label}
                 </button>
@@ -630,51 +618,43 @@ export function AdminScreen() {
 
           {/* 1. OVERVIEW */}
           {activeTab === "overview" && (
-            <div className="space-y-6">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <div className="rounded-2xl border border-line bg-field/80 p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                    Users
-                  </p>
-                  <p className="mt-1 text-2xl font-bold text-neutral-900">
+            <div className="stack">
+              <div className="kpi-grid">
+                <div className="kpi">
+                  <p className="k-label">Users</p>
+                  <p className="k-value">
                     {typeof overview?.users?.total === "number"
                       ? groupCount(overview.users.total)
                       : "—"}
                   </p>
                   {typeof overview?.users?.verified === "number" && (
-                    <p className="mt-0.5 text-[11px] text-neutral-500">
+                    <p className="k-sub">
                       {groupCount(overview.users.verified)} verified
                     </p>
                   )}
                 </div>
 
-                <div className="rounded-2xl border border-line bg-field/80 p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                    New Today
-                  </p>
-                  <p className="mt-1 text-2xl font-bold text-neutral-900">
+                <div className="kpi">
+                  <p className="k-label">New Today</p>
+                  <p className="k-value">
                     {typeof overview?.users?.new_today === "number"
                       ? groupCount(overview.users.new_today)
                       : "—"}
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-line bg-field/80 p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                    Downloads Today
-                  </p>
-                  <p className="mt-1 text-2xl font-bold text-brand-700">
+                <div className="kpi">
+                  <p className="k-label">Downloads Today</p>
+                  <p className="k-value accent">
                     {typeof overview?.downloads?.today === "number"
                       ? groupCount(overview.downloads.today)
                       : "—"}
                   </p>
                 </div>
 
-                <div className="rounded-2xl border border-line bg-field/80 p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                    Failed Today
-                  </p>
-                  <p className="mt-1 text-2xl font-bold text-amber-700">
+                <div className="kpi">
+                  <p className="k-label">Failed Today</p>
+                  <p className="k-value warn">
                     {typeof overview?.downloads?.failed_today === "number"
                       ? groupCount(overview.downloads.failed_today)
                       : "—"}
@@ -682,33 +662,27 @@ export function AdminScreen() {
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-                <div className="rounded-2xl border border-line bg-field/60 p-5">
-                  <h2 className="text-sm font-bold text-neutral-900">
-                    Top files (14 days)
-                  </h2>
+              <div className="cols-2">
+                <div className="card">
+                  <h2>Top files (14 days)</h2>
                   {!overview?.top_files?.length ? (
-                    <p className="mt-3 text-xs text-neutral-500">
+                    <p className="hint">
                       {panelLoading ? "Loading…" : "No downloads recorded yet."}
                     </p>
                   ) : (
-                    <ul className="mt-3 divide-y divide-line rounded-xl border border-line bg-white">
+                    <ul
+                      className="list"
+                      style={{ marginTop: 12, listStyle: "none", padding: 0 }}
+                    >
                       {overview.top_files.map((f) => (
-                        <li
-                          key={f.id}
-                          className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs"
-                        >
-                          <div className="min-w-0">
-                            <p className="truncate font-semibold text-neutral-900">
-                              {f.name || f.id}
-                            </p>
+                        <li key={f.id}>
+                          <div className="lr-main">
+                            <p className="lr-title">{f.name || f.id}</p>
                             {f.section && (
-                              <p className="text-[11px] text-neutral-500">
-                                {f.section}
-                              </p>
+                              <p className="lr-sub">{f.section}</p>
                             )}
                           </div>
-                          <span className="shrink-0 rounded-full bg-brand-700/10 px-2.5 py-0.5 font-bold text-brand-900">
+                          <span className="tag primary">
                             {typeof f.downloads === "number"
                               ? groupCount(f.downloads)
                               : "—"}
@@ -719,30 +693,28 @@ export function AdminScreen() {
                   )}
                 </div>
 
-                <div className="rounded-2xl border border-line bg-field/60 p-5">
-                  <h2 className="text-sm font-bold text-neutral-900">
-                    Searches that found nothing
-                  </h2>
-                  <p className="mt-0.5 text-xs text-neutral-500">
+                <div className="card">
+                  <h2>Searches that found nothing</h2>
+                  <p className="hint">
                     What students searched for and the library could not find.
                   </p>
                   {!overview?.zero_result_searches?.length ? (
-                    <p className="mt-3 text-xs text-neutral-500">
+                    <p className="hint" style={{ marginTop: 10 }}>
                       {panelLoading
                         ? "Loading…"
                         : "Nobody has searched for something missing."}
                     </p>
                   ) : (
-                    <ul className="mt-3 divide-y divide-line rounded-xl border border-line bg-white">
+                    <ul
+                      className="list"
+                      style={{ marginTop: 12, listStyle: "none", padding: 0 }}
+                    >
                       {overview.zero_result_searches.map((z, idx) => (
-                        <li
-                          key={idx}
-                          className="flex items-center justify-between gap-3 px-4 py-2.5 text-xs"
-                        >
-                          <span className="font-medium text-neutral-800">
+                        <li key={idx}>
+                          <span className="lr-main lr-title">
                             {z.q || z.query}
                           </span>
-                          <span className="font-bold text-neutral-600">
+                          <span className="lr-end" style={{ color: "var(--ink)" }}>
                             {typeof z.count === "number"
                               ? groupCount(z.count)
                               : "—"}
@@ -758,15 +730,19 @@ export function AdminScreen() {
 
           {/* 2. USERS */}
           {activeTab === "users" && (
-            <div className="space-y-4">
-              <div className="flex flex-col gap-2.5 sm:flex-row">
+            <div className="stack">
+              <div
+                className="row-wrap"
+                style={{ flexWrap: "nowrap", alignItems: "stretch" }}
+              >
                 <input
                   type="search"
                   value={userSearchInput}
                   onChange={(e) => setUserSearchInput(e.target.value)}
                   placeholder="Search accounts by email or name…"
                   aria-label="Search accounts"
-                  className="h-11 flex-1 rounded-xl border border-line bg-field px-4 text-[16px] text-neutral-900 focus:border-brand-700 focus:bg-white focus:outline-none sm:text-sm"
+                  className="inp"
+                  style={{ flex: 1, minWidth: 0 }}
                 />
                 {userSearchInput && (
                   <button
@@ -776,43 +752,34 @@ export function AdminScreen() {
                       setUserQuery("");
                       setUserOffset(0);
                     }}
-                    className="h-11 rounded-full border border-line bg-field px-4 text-xs font-semibold text-neutral-700"
+                    className="btn btn-outline btn-sm"
+                    style={{ flexShrink: 0 }}
                   >
                     Clear
                   </button>
                 )}
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-line bg-white p-4">
-                <table className="admin-table w-full text-left text-xs">
+              <div className="table-wrap">
+                <table className="admin-table">
                   <thead>
-                    <tr className="border-b border-line text-[11px] uppercase tracking-wider text-neutral-500">
-                      <th className="pb-2.5">Account</th>
-                      <th className="pb-2.5">Role</th>
-                      <th className="pb-2.5">Status</th>
-                      <th className="pb-2.5">Downloads</th>
-                      <th className="pb-2.5">Joined</th>
-                      <th className="pb-2.5 text-right">Actions</th>
+                    <tr>
+                      <th>Account</th>
+                      <th>Role</th>
+                      <th>Status</th>
+                      <th>Downloads</th>
+                      <th>Joined</th>
+                      <th style={{ textAlign: "right" }}>Actions</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-line">
+                  <tbody>
                     {panelLoading && users.length === 0 ? (
                       <tr className="empty-row">
-                        <td
-                          colSpan={6}
-                          className="py-6 text-center text-neutral-500"
-                        >
-                          Reading accounts…
-                        </td>
+                        <td colSpan={6}>Reading accounts…</td>
                       </tr>
                     ) : users.length === 0 ? (
                       <tr className="empty-row">
-                        <td
-                          colSpan={6}
-                          className="py-6 text-center text-neutral-500"
-                        >
-                          No matching accounts.
-                        </td>
+                        <td colSpan={6}>No matching accounts.</td>
                       </tr>
                     ) : (
                       users.map((u) => {
@@ -821,19 +788,13 @@ export function AdminScreen() {
                         );
                         return (
                           <tr key={String(u.id)}>
-                            <td data-label="Account" className="py-3">
+                            <td data-label="Account">
                               <div>
-                                <p className="font-bold text-neutral-900">
-                                  {u.email}
-                                </p>
-                                {u.name && (
-                                  <p className="text-[11px] text-neutral-500">
-                                    {u.name}
-                                  </p>
-                                )}
+                                <p className="cell-strong">{u.email}</p>
+                                {u.name && <p className="cell-sub">{u.name}</p>}
                               </div>
                             </td>
-                            <td data-label="Role" className="py-3">
+                            <td data-label="Role">
                               <select
                                 aria-label={`Role for ${u.email}`}
                                 value={u.role || ""}
@@ -849,7 +810,7 @@ export function AdminScreen() {
                                     });
                                   }
                                 }}
-                                className="select-clean h-8 rounded-lg border border-line bg-field pl-2.5 text-xs font-semibold text-neutral-800"
+                                className="inp inp-sm select-clean"
                               >
                                 <option value="">Student</option>
                                 <option value="viewer">Viewer</option>
@@ -857,34 +818,25 @@ export function AdminScreen() {
                                 <option value="owner">Owner</option>
                               </select>
                             </td>
-                            <td data-label="Status" className="py-3">
+                            <td data-label="Status">
                               {suspended ? (
-                                <span className="rounded-full bg-red-100 px-2 py-0.5 text-[10px] font-bold text-red-800">
-                                  Suspended
-                                </span>
+                                <span className="tag danger">Suspended</span>
                               ) : u.is_verified === false ? (
-                                <span className="rounded-full bg-amber-50 px-2 py-0.5 text-[10px] font-bold text-amber-800">
-                                  Unverified
-                                </span>
+                                <span className="tag amber">Unverified</span>
                               ) : (
-                                <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-bold text-emerald-700">
-                                  Active
-                                </span>
+                                <span className="tag primary">Active</span>
                               )}
                             </td>
-                            <td data-label="Downloads" className="py-3">
+                            <td data-label="Downloads">
                               {typeof u.downloads === "number"
                                 ? groupCount(u.downloads)
                                 : "—"}
                             </td>
-                            <td
-                              data-label="Joined"
-                              className="py-3 text-neutral-500"
-                            >
+                            <td data-label="Joined">
                               {formatWhen(u.created_at)}
                             </td>
-                            <td data-label="" className="py-3 text-right">
-                              <div className="flex flex-wrap justify-end gap-1.5">
+                            <td data-label="">
+                              <div className="cell-actions">
                                 <button
                                   type="button"
                                   onClick={() =>
@@ -894,7 +846,7 @@ export function AdminScreen() {
                                       nextSuspended: !suspended,
                                     })
                                   }
-                                  className="rounded-full border border-line bg-field px-2.5 py-1 text-[11px] font-semibold text-neutral-800 hover:bg-white"
+                                  className="btn btn-outline btn-sm"
                                 >
                                   {suspended ? "Restore" : "Suspend"}
                                 </button>
@@ -906,7 +858,7 @@ export function AdminScreen() {
                                       user: u,
                                     })
                                   }
-                                  className="rounded-full border border-line bg-field px-2.5 py-1 text-[11px] font-semibold text-neutral-800 hover:bg-white"
+                                  className="btn btn-outline btn-sm"
                                 >
                                   Reset password
                                 </button>
@@ -918,7 +870,7 @@ export function AdminScreen() {
                                       user: u,
                                     })
                                   }
-                                  className="rounded-full border border-red-200 bg-red-50 px-2.5 py-1 text-[11px] font-semibold text-red-700 hover:bg-red-100"
+                                  className="btn btn-danger-soft btn-sm"
                                 >
                                   Delete
                                 </button>
@@ -932,18 +884,18 @@ export function AdminScreen() {
                 </table>
               </div>
 
-              <div className="flex items-center justify-between text-xs text-neutral-500">
+              <div className="pager">
                 <span>
                   {usersTotal !== null && users.length > 0
                     ? `${userOffset + 1}–${userOffset + users.length} of ${usersTotal}`
                     : ""}
                 </span>
-                <div className="flex gap-2">
+                <div className="row-wrap" style={{ gap: 8 }}>
                   <button
                     type="button"
                     disabled={userOffset === 0}
                     onClick={() => setUserOffset((o) => Math.max(0, o - 25))}
-                    className="rounded-full border border-line bg-field px-3.5 py-1.5 font-semibold text-neutral-700 disabled:opacity-40"
+                    className="btn btn-outline btn-sm"
                   >
                     Previous
                   </button>
@@ -955,7 +907,7 @@ export function AdminScreen() {
                         : users.length < 25
                     }
                     onClick={() => setUserOffset((o) => o + 25)}
-                    className="rounded-full border border-line bg-field px-3.5 py-1.5 font-semibold text-neutral-700 disabled:opacity-40"
+                    className="btn btn-outline btn-sm"
                   >
                     Next
                   </button>
@@ -964,48 +916,79 @@ export function AdminScreen() {
             </div>
           )}
 
-          {/* 3. MODERATION (Requests & Reports) */}
+          {/* 3. MODERATION (requests & reports) */}
           {activeTab === "moderation" && (
-            <div className="space-y-6">
-              <div className="rounded-2xl border border-line bg-field/70 p-5">
-                <h2 className="text-sm font-bold text-neutral-900">
-                  Missing papers students asked for
-                </h2>
+            <div className="stack">
+              <div className="card">
+                <h2>Missing papers students asked for</h2>
                 {openRequests.length === 0 ? (
-                  <p className="mt-3 text-xs text-neutral-500">
-                    Nothing open right now.
-                  </p>
+                  <p className="hint">Nothing open right now.</p>
                 ) : (
-                  <div className="mt-3 space-y-2.5">
+                  <div className="stack-sm" style={{ marginTop: 12 }}>
                     {openRequests.map((r) => (
                       <div
                         key={String(r.id)}
-                        className="flex flex-col justify-between gap-3 rounded-xl border border-line bg-white p-4 sm:flex-row sm:items-center"
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 12,
+                          padding: "12px 14px",
+                          background: "var(--paper)",
+                          border: "1.5px solid var(--line)",
+                          borderRadius: 12,
+                        }}
                       >
-                        <div>
-                          <div className="flex flex-wrap items-center gap-2">
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <div className="row-wrap" style={{ gap: 8 }}>
                             {r.section && (
-                              <span className="rounded-full bg-brand-700/10 px-2.5 py-0.5 text-[10px] font-bold uppercase text-brand-900">
+                              <span
+                                className="tag primary"
+                                style={{ textTransform: "uppercase" }}
+                              >
                                 {r.section}
                               </span>
                             )}
-                            <p className="text-xs font-bold text-neutral-900">
+                            <p
+                              style={{
+                                margin: 0,
+                                fontSize: 13,
+                                fontWeight: 700,
+                                color: "var(--ink)",
+                                overflowWrap: "anywhere",
+                              }}
+                            >
                               {r.title || r.subject || "—"}
                             </p>
                           </div>
                           {r.note && (
-                            <p className="mt-1 text-xs text-neutral-600">
+                            <p
+                              style={{
+                                margin: "5px 0 0",
+                                fontSize: 12.5,
+                                lineHeight: 1.5,
+                                color: "var(--ink-2)",
+                              }}
+                            >
                               {r.note}
                             </p>
                           )}
-                          <p className="mt-1 text-[11px] text-neutral-400">
+                          <p
+                            style={{
+                              margin: "5px 0 0",
+                              fontSize: 11.5,
+                              color: "var(--ink-3)",
+                            }}
+                          >
                             {r.email || "Learner"} · {formatWhen(r.created_at)}
                           </p>
                         </div>
                         <button
                           type="button"
                           onClick={() => void handleMarkRequestDone(r.id)}
-                          className="shrink-0 rounded-full bg-emerald-600 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
+                          className="btn btn-primary btn-sm"
+                          style={{ flexShrink: 0 }}
                         >
                           Mark done
                         </button>
@@ -1015,32 +998,59 @@ export function AdminScreen() {
                 )}
               </div>
 
-              <div className="rounded-2xl border border-line bg-field/70 p-5">
-                <h2 className="text-sm font-bold text-neutral-900">
-                  Broken or wrong file reports
-                </h2>
+              <div className="card">
+                <h2>Broken or wrong file reports</h2>
                 {openReports.length === 0 ? (
-                  <p className="mt-3 text-xs text-neutral-500">
-                    No open reports.
-                  </p>
+                  <p className="hint">No open reports.</p>
                 ) : (
-                  <div className="mt-3 space-y-2.5">
+                  <div className="stack-sm" style={{ marginTop: 12 }}>
                     {openReports.map((rep) => (
                       <div
                         key={String(rep.id)}
-                        className="flex flex-col justify-between gap-3 rounded-xl border border-line bg-white p-4 sm:flex-row sm:items-center"
+                        style={{
+                          display: "flex",
+                          flexWrap: "wrap",
+                          alignItems: "center",
+                          justifyContent: "space-between",
+                          gap: 12,
+                          padding: "12px 14px",
+                          background: "var(--paper)",
+                          border: "1.5px solid var(--line)",
+                          borderRadius: 12,
+                        }}
                       >
-                        <div>
-                          <p className="text-xs font-bold text-neutral-900">
+                        <div style={{ minWidth: 0, flex: 1 }}>
+                          <p
+                            style={{
+                              margin: 0,
+                              fontSize: 13,
+                              fontWeight: 700,
+                              color: "var(--ink)",
+                              overflowWrap: "anywhere",
+                            }}
+                          >
                             {rep.file_name || rep.file_id || "—"}
                           </p>
                           {rep.reason && (
-                            <p className="mt-0.5 text-xs text-neutral-600">
+                            <p
+                              style={{
+                                margin: "4px 0 0",
+                                fontSize: 12.5,
+                                color: "var(--ink-2)",
+                              }}
+                            >
                               {rep.reason}
                             </p>
                           )}
                           {rep.note && (
-                            <p className="mt-0.5 text-xs italic text-neutral-500">
+                            <p
+                              style={{
+                                margin: "4px 0 0",
+                                fontSize: 12.5,
+                                fontStyle: "italic",
+                                color: "var(--ink-3)",
+                              }}
+                            >
                               &ldquo;{rep.note}&rdquo;
                             </p>
                           )}
@@ -1048,7 +1058,8 @@ export function AdminScreen() {
                         <button
                           type="button"
                           onClick={() => void handleMarkReportResolved(rep.id)}
-                          className="shrink-0 rounded-full border border-line bg-field px-3.5 py-1.5 text-xs font-semibold text-neutral-800 hover:bg-white"
+                          className="btn btn-outline btn-sm"
+                          style={{ flexShrink: 0 }}
                         >
                           Resolved
                         </button>
@@ -1062,17 +1073,16 @@ export function AdminScreen() {
 
           {/* 4. SITE SETTINGS (`GET / PATCH /admin/settings`) */}
           {activeTab === "settings" && (
-            <form onSubmit={handleSaveSettings} className="max-w-2xl space-y-5">
-              <div className="rounded-2xl border border-line bg-field/70 p-5 space-y-4">
-                <h2 className="text-sm font-bold text-neutral-900">
-                  Announcement &amp; Maintenance
-                </h2>
+            <form
+              onSubmit={handleSaveSettings}
+              className="stack"
+              style={{ maxWidth: 680 }}
+            >
+              <div className="card stack-sm">
+                <h2>Announcement &amp; Maintenance</h2>
 
                 <div>
-                  <label
-                    htmlFor="adminAnnouncement"
-                    className="mb-1 block text-xs font-semibold text-neutral-700"
-                  >
+                  <label htmlFor="adminAnnouncement" className="lbl">
                     Announcement banner (shown on all library pages)
                   </label>
                   <textarea
@@ -1081,25 +1091,33 @@ export function AdminScreen() {
                     value={announcement}
                     onChange={(e) => setAnnouncement(e.target.value)}
                     placeholder="e.g. MSCE 2025 Past Papers and Marking Keys added!"
-                    className="w-full rounded-xl border border-line bg-white p-3 text-[16px] text-neutral-900 sm:text-sm"
+                    className="inp"
+                    style={{ borderRadius: 10 }}
                   />
                 </div>
 
-                <label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-neutral-800">
+                <label
+                  style={{
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 10,
+                    fontSize: 13,
+                    fontWeight: 600,
+                    color: "var(--ink)",
+                    cursor: "pointer",
+                  }}
+                >
                   <input
                     type="checkbox"
                     checked={maintenance}
                     onChange={(e) => setMaintenance(e.target.checked)}
-                    className="h-4 w-4 accent-brand-700"
+                    style={{ width: 17, height: 17, accentColor: "var(--primary-deep)" }}
                   />
                   Maintenance mode (pauses library shelves for non-admins)
                 </label>
 
                 <div>
-                  <label
-                    htmlFor="adminFeatured"
-                    className="mb-1 block text-xs font-semibold text-neutral-700"
-                  >
+                  <label htmlFor="adminFeatured" className="lbl">
                     Featured file IDs (one ID per line)
                   </label>
                   <textarea
@@ -1108,16 +1126,19 @@ export function AdminScreen() {
                     value={featuredText}
                     onChange={(e) => setFeaturedText(e.target.value)}
                     placeholder="One Google Drive file ID per line"
-                    className="w-full rounded-xl border border-line bg-white p-3 font-mono text-xs text-neutral-900"
+                    className="inp"
+                    style={{
+                      borderRadius: 10,
+                      fontFamily: "ui-monospace, Menlo, monospace",
+                      fontSize: 12,
+                    }}
                   />
                 </div>
               </div>
 
-              <div className="rounded-2xl border border-line bg-field/70 p-5">
-                <h2 className="text-sm font-bold text-neutral-900">
-                  Daily download limits (per UTC day)
-                </h2>
-                <div className="mt-3.5 grid grid-cols-2 gap-3 sm:grid-cols-4">
+              <div className="card">
+                <h2>Daily download limits (per UTC day)</h2>
+                <div className="kpi-grid" style={{ marginTop: 12 }}>
                   {(
                     [
                       ["papers", "Papers"],
@@ -1127,10 +1148,7 @@ export function AdminScreen() {
                     ] as const
                   ).map(([key, label]) => (
                     <div key={key}>
-                      <label
-                        htmlFor={`limit-${key}`}
-                        className="mb-1 block text-xs font-semibold text-neutral-700"
-                      >
+                      <label htmlFor={`limit-${key}`} className="lbl">
                         {label} / day
                       </label>
                       <input
@@ -1145,88 +1163,80 @@ export function AdminScreen() {
                             [key]: e.target.value,
                           }))
                         }
-                        className="h-11 w-full rounded-xl border border-line bg-white px-3 text-sm font-bold text-neutral-900"
+                        className="inp"
+                        style={{ fontWeight: 700 }}
                       />
                     </div>
                   ))}
                 </div>
               </div>
 
-              <button
-                type="submit"
-                disabled={savingSettings}
-                className="rounded-full bg-linear-to-r from-brand-900 to-brand-500 px-6 py-3 text-sm font-semibold text-white shadow-md shadow-brand-700/20 transition hover:brightness-105 disabled:opacity-60"
-              >
-                {savingSettings ? "Saving…" : "Save settings"}
-              </button>
+              <div>
+                <button
+                  type="submit"
+                  disabled={savingSettings}
+                  className="btn btn-primary btn-sm"
+                  style={{ minHeight: 46, padding: "0 22px", fontSize: 14 }}
+                >
+                  {savingSettings ? "Saving…" : "Save settings"}
+                </button>
+              </div>
             </form>
           )}
 
           {/* 5. ROLES & AUDIT */}
           {activeTab === "security" && (
-            <div className="space-y-5">
-              <div className="rounded-2xl border border-line bg-field/70 p-5 text-xs leading-relaxed text-neutral-600">
-                <p>
-                  <strong className="text-neutral-900">Owner:</strong> Full
+            <div className="stack">
+              <div
+                className="card"
+                style={{ fontSize: 12.5, lineHeight: 1.6, color: "var(--ink-2)" }}
+              >
+                <p style={{ margin: 0 }}>
+                  <strong style={{ color: "var(--ink)" }}>Owner:</strong> Full
                   control including roles, users, and site settings (requires
                   authenticator TOTP).
                 </p>
-                <p className="mt-1">
-                  <strong className="text-neutral-900">Editor:</strong>{" "}
+                <p style={{ margin: "4px 0 0" }}>
+                  <strong style={{ color: "var(--ink)" }}>Editor:</strong>{" "}
                   Moderation queue for missing-paper requests and broken-file
                   reports.
                 </p>
-                <p className="mt-1">
-                  <strong className="text-neutral-900">Viewer:</strong>{" "}
+                <p style={{ margin: "4px 0 0" }}>
+                  <strong style={{ color: "var(--ink)" }}>Viewer:</strong>{" "}
                   Read-only access to Overview analytics.
                 </p>
               </div>
 
-              <div className="overflow-x-auto rounded-2xl border border-line bg-white p-4">
-                <table className="admin-table w-full text-left text-xs">
+              <div className="table-wrap">
+                <table className="admin-table">
                   <thead>
-                    <tr className="border-b border-line text-[11px] uppercase tracking-wider text-neutral-500">
-                      <th className="pb-2.5">When</th>
-                      <th className="pb-2.5">Who</th>
-                      <th className="pb-2.5">Action</th>
-                      <th className="pb-2.5">Target</th>
+                    <tr>
+                      <th>When</th>
+                      <th>Who</th>
+                      <th>Action</th>
+                      <th>Target</th>
                     </tr>
                   </thead>
-                  <tbody className="divide-y divide-line">
+                  <tbody>
                     {auditRows.length === 0 ? (
                       <tr className="empty-row">
-                        <td
-                          colSpan={4}
-                          className="py-6 text-center text-neutral-500"
-                        >
-                          Nothing recorded yet.
-                        </td>
+                        <td colSpan={4}>Nothing recorded yet.</td>
                       </tr>
                     ) : (
                       auditRows.map((row, idx) => (
                         <tr key={String(row.id ?? idx)}>
-                          <td
-                            data-label="When"
-                            className="py-2.5 text-neutral-500"
-                          >
+                          <td data-label="When">
                             {formatWhen(row.at || row.created_at)}
                           </td>
-                          <td
-                            data-label="Who"
-                            className="py-2.5 font-semibold text-neutral-800"
-                          >
-                            {row.actor_email || row.actor || "—"}
+                          <td data-label="Who">
+                            <span className="cell-strong">
+                              {row.actor_email || row.actor || "—"}
+                            </span>
                           </td>
-                          <td
-                            data-label="Action"
-                            className="py-2.5 font-mono text-[11px] text-brand-900"
-                          >
-                            {row.action || "—"}
+                          <td data-label="Action">
+                            <span className="cell-mono">{row.action || "—"}</span>
                           </td>
-                          <td
-                            data-label="Target"
-                            className="py-2.5 text-neutral-600"
-                          >
+                          <td data-label="Target">
                             {row.target || row.detail || "—"}
                           </td>
                         </tr>
@@ -1240,27 +1250,21 @@ export function AdminScreen() {
 
           {/* 6. OPERATIONS */}
           {activeTab === "ops" && (
-            <div className="space-y-5">
-              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-                <div className="rounded-2xl border border-line bg-field/80 p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                    Database
-                  </p>
-                  <p className="mt-1 text-lg font-bold text-neutral-900">
+            <div className="stack">
+              <div className="kpi-grid three">
+                <div className="kpi">
+                  <p className="k-label">Database</p>
+                  <p className="k-value" style={{ fontSize: 20 }}>
                     {formatAdminBytes(opsData?.db?.size_bytes)}
                   </p>
                   {opsData?.db?.kind && (
-                    <p className="mt-0.5 text-[11px] text-neutral-500">
-                      {opsData.db.kind}
-                    </p>
+                    <p className="k-sub">{opsData.db.kind}</p>
                   )}
                 </div>
 
-                <div className="rounded-2xl border border-line bg-field/80 p-4">
-                  <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                    Errors Today
-                  </p>
-                  <p className="mt-1 text-lg font-bold text-neutral-900">
+                <div className="kpi">
+                  <p className="k-label">Errors Today</p>
+                  <p className="k-value" style={{ fontSize: 20 }}>
                     {typeof opsData?.errors_today === "number"
                       ? groupCount(opsData.errors_today)
                       : "—"}
@@ -1268,11 +1272,9 @@ export function AdminScreen() {
                 </div>
 
                 {driveHealth && (
-                  <div className="rounded-2xl border border-line bg-field/80 p-4">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                      Google Drive Library
-                    </p>
-                    <p className="mt-1 text-lg font-bold text-neutral-900">
+                  <div className="kpi">
+                    <p className="k-label">Google Drive Library</p>
+                    <p className="k-value" style={{ fontSize: 20 }}>
                       {!driveHealth.connected
                         ? "Disconnected"
                         : typeof driveHealth.sections_found === "number" &&
@@ -1280,7 +1282,7 @@ export function AdminScreen() {
                           ? `${driveHealth.sections_found} / ${driveHealth.sections_expected} shelves`
                           : "Connected"}
                     </p>
-                    <p className="mt-0.5 text-[11px] text-neutral-500">
+                    <p className="k-sub">
                       {!driveHealth.connected
                         ? "Check GOOGLE_DRIVE_FOLDER_ID & credentials"
                         : driveHealth.missing_sections &&
@@ -1292,11 +1294,9 @@ export function AdminScreen() {
                 )}
 
                 {opsData?.storage && (
-                  <div className="rounded-2xl border border-line bg-field/80 p-4">
-                    <p className="text-[11px] font-semibold uppercase tracking-wider text-neutral-500">
-                      Storage Used
-                    </p>
-                    <p className="mt-1 text-lg font-bold text-neutral-900">
+                  <div className="kpi">
+                    <p className="k-label">Storage Used</p>
+                    <p className="k-value" style={{ fontSize: 20 }}>
                       {formatAdminBytes(opsData.storage.used_bytes)}
                     </p>
                   </div>
@@ -1304,35 +1304,37 @@ export function AdminScreen() {
               </div>
 
               {opsData?.errors && opsData.errors.length > 0 && (
-                <div className="rounded-2xl border border-line bg-field/70 p-5">
-                  <h2 className="text-sm font-bold text-neutral-900">
-                    Recent API Errors (Last 7 Days)
-                  </h2>
-                  <div className="mt-3 overflow-x-auto">
-                    <table className="w-full text-left text-xs">
+                <div className="card">
+                  <h2>Recent API Errors (Last 7 Days)</h2>
+                  <div className="table-wrap" style={{ marginTop: 12 }}>
+                    <table className="admin-table">
                       <thead>
-                        <tr className="border-b border-line text-[11px] uppercase tracking-wider text-neutral-500">
-                          <th className="pb-2 pr-4 font-semibold">Route</th>
-                          <th className="pb-2 pr-4 font-semibold">Status</th>
-                          <th className="pb-2 pr-4 font-semibold">Count</th>
-                          <th className="pb-2 font-semibold">Last Seen</th>
+                        <tr>
+                          <th>Route</th>
+                          <th>Status</th>
+                          <th>Count</th>
+                          <th>Last Seen</th>
                         </tr>
                       </thead>
-                      <tbody className="divide-y divide-line/60">
+                      <tbody>
                         {opsData.errors.map((err, idx) => (
                           <tr key={`${err.route || "r"}-${err.status || 0}-${idx}`}>
-                            <td className="py-2 pr-4 font-mono text-[11px] text-neutral-800">
-                              {err.route || "—"}
+                            <td data-label="Route">
+                              <span className="cell-mono">
+                                {err.route || "—"}
+                              </span>
                             </td>
-                            <td className="py-2 pr-4 font-semibold text-amber-800">
-                              {err.status ?? "—"}
+                            <td data-label="Status">
+                              <span className="cell-warn">
+                                {err.status ?? "—"}
+                              </span>
                             </td>
-                            <td className="py-2 pr-4 text-neutral-700">
+                            <td data-label="Count">
                               {typeof err.count === "number"
                                 ? groupCount(err.count)
                                 : "—"}
                             </td>
-                            <td className="py-2 text-neutral-500">
+                            <td data-label="Last Seen">
                               {err.at ? formatWhen(err.at) : "—"}
                             </td>
                           </tr>
@@ -1343,26 +1345,24 @@ export function AdminScreen() {
                 </div>
               )}
 
-              <div className="rounded-2xl border border-line bg-field/70 p-5">
-                <h2 className="text-sm font-bold text-neutral-900">
-                  Signed CSV Exports
-                </h2>
-                <p className="mt-1 text-xs text-neutral-600">
+              <div className="card">
+                <h2>Signed CSV Exports</h2>
+                <p className="hint">
                   Generates a short-lived signed link so admin tokens never
                   appear in query strings.
                 </p>
-                <div className="mt-3.5 flex flex-wrap gap-2">
+                <div className="row-wrap" style={{ marginTop: 14 }}>
                   <button
                     type="button"
                     onClick={() => void handleExportCsv("users")}
-                    className="rounded-full border border-line bg-white px-4 py-2 text-xs font-semibold text-neutral-800 hover:bg-neutral-50"
+                    className="btn btn-outline btn-sm"
                   >
                     Export Users CSV
                   </button>
                   <button
                     type="button"
                     onClick={() => void handleExportCsv("files")}
-                    className="rounded-full border border-line bg-white px-4 py-2 text-xs font-semibold text-neutral-800 hover:bg-neutral-50"
+                    className="btn btn-outline btn-sm"
                   >
                     Export Files CSV
                   </button>
@@ -1373,11 +1373,11 @@ export function AdminScreen() {
         </>
       )}
 
-      {/* Custom Confirmation Sheet for Role Escalation, Suspend, Reset & Delete */}
+      {/* Custom confirmation sheet for role escalation, suspend, reset & delete */}
       <AnimatePresence>
         {confirmAction && (
           <div
-            className="fixed inset-0 z-50 flex items-end justify-center sm:items-center sm:p-4"
+            className="modal-wrap"
             role="dialog"
             aria-modal="true"
             aria-labelledby="adminConfirmTitle"
@@ -1387,7 +1387,7 @@ export function AdminScreen() {
               animate={{ opacity: 1 }}
               exit={{ opacity: 0 }}
               transition={{ duration: 0.15 }}
-              className="fixed inset-0 bg-black/45 backdrop-blur-[2px]"
+              className="modal-backdrop"
               onClick={() => {
                 if (!confirmBusy) setConfirmAction(null);
               }}
@@ -1395,29 +1395,38 @@ export function AdminScreen() {
             <motion.div
               ref={confirmTrapRef}
               tabIndex={-1}
-              initial={{ opacity: 0, y: 20 }}
+              initial={{ opacity: 0, y: 24 }}
               animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, y: 12 }}
-              transition={{ duration: 0.18, ease: "easeOut" }}
-              className="relative z-10 w-full max-w-[400px] rounded-t-[28px] bg-white p-6 shadow-2xl sm:rounded-[28px]"
+              exit={{ opacity: 0, y: 16 }}
+              transition={{ duration: 0.2, ease: "easeOut" }}
+              className="modal-sheet"
             >
-              <h2
-                id="adminConfirmTitle"
-                className="text-base font-bold text-neutral-900"
-              >
-                {confirmAction.kind === "role"
-                  ? `Change role for ${confirmAction.user.email}?`
-                  : confirmAction.kind === "suspend"
-                    ? `${confirmAction.nextSuspended ? "Suspend" : "Restore"} ${confirmAction.user.email}?`
-                    : confirmAction.kind === "reset"
-                      ? `Send password reset code?`
-                      : `Delete ${confirmAction.user.email}?`}
-              </h2>
-              <p className="mt-1.5 text-xs leading-relaxed text-neutral-600">
+              <div className="modal-head">
+                <h2 id="adminConfirmTitle">
+                  {confirmAction.kind === "role"
+                    ? `Change role for ${confirmAction.user.email}?`
+                    : confirmAction.kind === "suspend"
+                      ? `${confirmAction.nextSuspended ? "Suspend" : "Restore"} ${confirmAction.user.email}?`
+                      : confirmAction.kind === "reset"
+                        ? `Send password reset code?`
+                        : `Delete ${confirmAction.user.email}?`}
+                </h2>
+                <button
+                  type="button"
+                  onClick={() => {
+                    if (!confirmBusy) setConfirmAction(null);
+                  }}
+                  aria-label="Close"
+                  className="modal-close"
+                >
+                  <X size={17} strokeWidth={2} aria-hidden="true" />
+                </button>
+              </div>
+              <p className="modal-text">
                 {confirmAction.kind === "role" ? (
                   <>
                     This will set their access level to{" "}
-                    <strong className="text-neutral-900">
+                    <strong>
                       {confirmAction.nextRole
                         ? ROLE_NAMES[confirmAction.nextRole]
                         : "Student (no admin access)"}
@@ -1428,26 +1437,23 @@ export function AdminScreen() {
                   confirmAction.nextSuspended ? (
                     "Suspended accounts cannot download files or submit paper requests until restored."
                   ) : (
-                    "This account will immediately regain normal STUDYMW library access."
+                    "This account will immediately regain normal Study Malawi library access."
                   )
                 ) : confirmAction.kind === "reset" ? (
                   <>
-                    STUDYMW will email a fresh 6-digit password reset code to{" "}
-                    <strong className="text-neutral-900">
-                      {confirmAction.user.email}
-                    </strong>
-                    .
+                    Study Malawi will email a fresh 6-digit password reset code
+                    to <strong>{confirmAction.user.email}</strong>.
                   </>
                 ) : (
                   "This permanently removes the account and its download history. This action cannot be undone."
                 )}
               </p>
-              <div className="mt-5 flex gap-2.5">
+              <div className="modal-actions">
                 <button
                   type="button"
                   disabled={confirmBusy}
                   onClick={() => setConfirmAction(null)}
-                  className="flex-1 rounded-full border border-line bg-field py-2.5 text-xs font-semibold text-neutral-800 transition hover:bg-neutral-200/70 disabled:opacity-60"
+                  className="btn btn-outline"
                 >
                   Cancel
                 </button>
@@ -1456,12 +1462,12 @@ export function AdminScreen() {
                   disabled={confirmBusy}
                   onClick={() => void executeConfirmedAction()}
                   className={cn(
-                    "flex-1 rounded-full py-2.5 text-xs font-semibold text-white shadow-sm transition active:scale-[0.99] disabled:opacity-60",
+                    "btn",
                     confirmAction.kind === "delete" ||
                       (confirmAction.kind === "suspend" &&
                         confirmAction.nextSuspended)
-                      ? "bg-red-600 hover:bg-red-700"
-                      : "bg-linear-to-r from-brand-900 to-brand-500 hover:brightness-105",
+                      ? "btn-danger"
+                      : "btn-primary",
                   )}
                 >
                   {confirmBusy

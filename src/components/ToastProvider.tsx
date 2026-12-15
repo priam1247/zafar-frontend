@@ -48,13 +48,13 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     <ToastContext.Provider value={{ showToast }}>
       <MotionConfig reducedMotion="user">
         {children}
-        {/* Toast sits above the safe-area / home indicator & bottom tabbar */}
+        {/* Flat blaqua pill above the safe-area / home indicator & tab bar */}
         <motion.div
           role="status"
           aria-live="polite"
           animate={{ opacity: visible ? 1 : 0 }}
           transition={{ duration: 0.2 }}
-          className="pointer-events-none fixed bottom-[calc(var(--tabbar-height,4.75rem)+env(safe-area-inset-bottom))] left-1/2 z-50 max-w-[min(90vw,390px)] -translate-x-1/2 rounded-full bg-neutral-900 px-4 py-2 text-center text-xs font-medium text-white shadow-lg"
+          className="toast"
         >
           {message}
         </motion.div>

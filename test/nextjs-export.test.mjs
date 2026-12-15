@@ -98,7 +98,10 @@ test("Next.js static export generates all routes and Cloudflare files in web/", 
     const full = path.join(WEB, routeFile);
     assert.ok(fs.existsSync(full), `Missing static route file web/${routeFile}`);
     const html = fs.readFileSync(full, "utf8");
-    assert.ok(html.includes("STUDYMW"), `${routeFile} should include STUDYMW`);
+    assert.ok(
+      html.includes("Study Malawi"),
+      `${routeFile} should include Study Malawi`,
+    );
     assert.ok(
       !html.includes("__next_error__"),
       `web/${routeFile} must render real HTML, never a __next_error__ shell`,
@@ -143,7 +146,7 @@ test("Domain root (/) and Auth pages (Login, Sign Up, Verify Email) render real 
   );
   assert.ok(
     loginHtml.includes("Free, every day."),
-    "login.html renders STUDYMW footer promise",
+    "login.html renders Study Malawi footer promise",
   );
   assert.ok(
     !loginHtml.includes("Preview screen"),
@@ -244,10 +247,10 @@ test("Cloudflare _headers, _redirects, and theme colors are valid and unified", 
     fs.readFileSync(path.join(WEB, "manifest.webmanifest"), "utf8"),
   );
   const loginHtml = fs.readFileSync(path.join(WEB, "login.html"), "utf8");
-  assert.equal(manifest.theme_color, "#135166");
+  assert.equal(manifest.theme_color, "#013330");
   assert.ok(
-    loginHtml.includes('name="theme-color" content="#135166"'),
-    "HTML meta theme-color matches manifest theme_color (#135166)",
+    loginHtml.includes('name="theme-color" content="#013330"'),
+    "HTML meta theme-color matches manifest theme_color (#013330)",
   );
 });
 

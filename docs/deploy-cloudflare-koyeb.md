@@ -39,7 +39,7 @@ ALLOWED_ORIGINS=https://studymw.netlibrary.dpdns.org
 
 ## 2. Google Sign-In Across Both Hosts
 
-STUDYMW uses Google Identity Services' ID-token popup flow (**no client secret is ever used or stored**):
+Study Malawi uses Google Identity Services' ID-token popup flow (**no client secret is ever used or stored**):
 
 1. **Google Cloud Console** — Under *APIs & Services -> Credentials -> Web application*, list `https://studymw.netlibrary.dpdns.org` (and `http://localhost:3000` / `http://localhost:4173` for local testing) under **Authorised JavaScript origins**.
 2. **Frontend (`src/lib/api.ts`)** — `GOOGLE_CLIENT_ID` holds the public `.apps.googleusercontent.com` client ID.

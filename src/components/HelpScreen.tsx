@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import { CircleCheck, Mail, Search } from "lucide-react";
 import { AppShell } from "./AppShell";
-import { FloatingField } from "./FloatingField";
+import { TextField } from "./AuthFields";
 import { useToast } from "./ToastProvider";
 import {
   type QuotaResponse,
@@ -15,7 +16,6 @@ import {
   readQuotaBucket,
   submitRequestErrorMessage,
 } from "@/lib/api";
-import { cn } from "@/lib/utils";
 
 const FAQ_ITEMS: Array<{ id: string; q: string; a: string }> = [
   {
@@ -31,7 +31,7 @@ const FAQ_ITEMS: Array<{ id: string; q: string; a: string }> = [
   {
     id: "interrupted",
     q: "What happens if my network drops mid-download?",
-    a: "The browser's download manager handles the transfer. If your connection drops, retry or resume the same download when your browser supports it; the proxy charges the daily allowance once when the transfer starts, not when a ticket is requested."
+    a: "The browser's download manager handles the transfer. If your connection drops, retry or resume the same download when your browser supports it; the proxy charges the daily allowance once when the transfer starts, not when a ticket is requested.",
   },
   {
     id: "gmail",
@@ -153,31 +153,38 @@ export function HelpScreen() {
       title="Help & FAQ"
       subtitle="Answers about daily allowances, offline PDFs, and a direct form to ask for a missing paper or book."
     >
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-        {/* Left Column: Honest Live Allowances + Missing Paper Request Form */}
-        <div className="space-y-5 lg:col-span-6">
-          {/* Live Daily Allowances Table (never hardcodes guesses; reads GET /auth/quota) */}
-          <section className="rounded-2xl border border-line bg-field/70 p-5">
-            <h2 className="text-sm font-bold text-neutral-900">
-              Daily download allowances
-            </h2>
-            <ul className="mt-3 divide-y divide-line rounded-xl border border-line bg-white">
+      <div className="cols-2">
+        {/* Left column: live allowances + request form */}
+        <div className="stack">
+          {/* Live daily allowances (never hardcodes guesses; reads GET /auth/quota) */}
+          <section className="card">
+            <h2>Daily download allowances</h2>
+            <ul
+              className="list"
+              style={{ marginTop: 12, listStyle: "none", padding: 0 }}
+            >
               {QUOTA_SECTIONS.map((sec) => {
                 const b = readQuotaBucket(quota, sec);
                 return (
-                  <li
-                    key={sec}
-                    className="flex items-center justify-between px-4 py-2.5 text-xs"
-                  >
-                    <span className="text-neutral-700">{LIMIT_LABELS[sec]}</span>
-                    <strong className="font-bold text-brand-900">
+                  <li key={sec}>
+                    <span className="lr-main" style={{ paddingTop: 1 }}>
+                      {LIMIT_LABELS[sec]}
+                    </span>
+                    <strong className="lr-end" style={{ color: "var(--ink)" }}>
                       {b.limit !== null ? `${b.limit} / day` : "—"}
                     </strong>
                   </li>
                 );
               })}
             </ul>
-            <p className="mt-2.5 text-[11px] leading-relaxed text-neutral-500">
+            <p
+              style={{
+                margin: "10px 0 0",
+                fontSize: 11.5,
+                lineHeight: 1.55,
+                color: "var(--ink-3)",
+              }}
+            >
               {quotaFailed
                 ? "Couldn't read the live limits right now — each shelf header pill shows your current allowance."
                 : "Read directly from the server. Allowances refill every night at 02:00 Malawi time (00:00 UTC)."}
@@ -189,69 +196,77 @@ export function HelpScreen() {
               href={`https://wa.me/${encodeURIComponent(SUPPORT_WHATSAPP)}`}
               target="_blank"
               rel="noopener noreferrer"
-              className="flex items-center justify-between gap-3 rounded-2xl border border-brand-700/25 bg-brand-700/6 p-4 transition hover:bg-brand-700/12"
+              className="quick-card"
+              style={{ height: "auto", padding: "14px 16px", textDecoration: "none" }}
             >
-              <div>
-                <h3 className="text-sm font-bold text-brand-900">
-                  Chat with STUDYMW Support
-                </h3>
-                <p className="mt-0.5 text-xs text-neutral-600">
+              <Mail size={20} strokeWidth={1.8} aria-hidden="true" />
+              <span style={{ minWidth: 0, flex: 1 }}>
+                <span style={{ display: "block", fontWeight: 700 }}>
+                  Chat with Study Malawi Support
+                </span>
+                <span
+                  style={{
+                    display: "block",
+                    marginTop: 2,
+                    fontSize: 12,
+                    fontWeight: 400,
+                    color: "var(--ink-2)",
+                  }}
+                >
                   Reach us on WhatsApp if you&apos;re stuck signing in.
-                </p>
-              </div>
-              <span className="shrink-0 rounded-full bg-brand-900 px-3.5 py-1.5 text-xs font-semibold text-white">
-                WhatsApp →
+                </span>
               </span>
+              <span className="tag primary">WhatsApp →</span>
             </a>
           )}
 
-          {/* Request a Missing Paper / Book Form (`POST /requests`) */}
-          <section
-            id="request"
-            className="rounded-2xl border border-line bg-field/70 p-5 sm:p-6"
-          >
-            <h2 className="text-base font-bold text-neutral-900">
-              Ask for a missing file
-            </h2>
-            <p className="mt-1 text-xs leading-relaxed text-neutral-600">
+          {/* Request a missing paper / book form (`POST /requests`) */}
+          <section id="request" className="card paper">
+            <h2>Ask for a missing file</h2>
+            <p className="hint">
               Tell us which MSCE, JCE, or PSLC paper, marking key, or textbook
               is missing. Requests go straight to the editors&apos; upload list.
             </p>
 
             {submittedDone ? (
-              <div className="mt-4 rounded-2xl border border-emerald-200 bg-emerald-50 p-5 text-center">
-                <p className="text-sm font-bold text-emerald-950">
-                  Request received!
-                </p>
-                <p className="mt-1 text-xs leading-relaxed text-emerald-900">
+              <div className="state" style={{ marginTop: 14 }}>
+                <span className="ic">
+                  <CircleCheck size={30} strokeWidth={1.7} aria-hidden="true" />
+                </span>
+                <h2>Request received!</h2>
+                <p>
                   We&apos;ve added &ldquo;{title}&rdquo; to the library queue.
                 </p>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setTitle("");
-                    setNote("");
-                    setSubmittedDone(false);
-                  }}
-                  className="mt-4 rounded-full border border-emerald-300 bg-white px-4 py-2 text-xs font-semibold text-emerald-900 transition hover:bg-emerald-100/50"
-                >
-                  Ask for another file
-                </button>
+                <div className="actions">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setTitle("");
+                      setNote("");
+                      setSubmittedDone(false);
+                    }}
+                    className="btn btn-outline btn-sm"
+                  >
+                    Ask for another file
+                  </button>
+                </div>
               </div>
             ) : (
-              <form noValidate onSubmit={handleSubmit} className="mt-4 space-y-3">
+              <form
+                noValidate
+                onSubmit={handleSubmit}
+                className="stack-sm"
+                style={{ marginTop: 14 }}
+              >
                 <div>
-                  <label
-                    htmlFor="request-section"
-                    className="mb-1.5 block text-xs font-semibold text-neutral-700"
-                  >
+                  <label htmlFor="request-section" className="lbl">
                     Shelf
                   </label>
                   <select
                     id="request-section"
                     value={section}
                     onChange={(e) => setSection(e.target.value as ShelfSection)}
-                    className="select-clean h-12 w-full rounded-xl border border-line bg-white pl-3.5 text-[16px] text-neutral-900 transition focus:border-brand-700 focus:outline-none sm:text-sm"
+                    className="inp select-clean"
                   >
                     {SECTION_OPTIONS.map((opt) => (
                       <option key={opt.value} value={opt.value}>
@@ -261,10 +276,10 @@ export function HelpScreen() {
                   </select>
                 </div>
 
-                <FloatingField
+                <TextField
                   id="request-title"
-                  label="Which paper or book? (e.g. MSCE Agriculture 2024 Paper 2)"
                   name="title"
+                  label="Which paper or book? (e.g. MSCE Agriculture 2024 Paper 2)"
                   maxLength={160}
                   value={title}
                   onChange={(v) => {
@@ -273,36 +288,28 @@ export function HelpScreen() {
                     if (formError) setFormError(null);
                   }}
                   error={titleError}
-                  errorId="requestTitleError"
-                  ariaDescribedBy="requestTitleError"
                 />
 
-                <div>
-                  <label
-                    htmlFor="request-note"
-                    className="mb-1.5 block text-xs font-semibold text-neutral-700"
-                  >
-                    Extra note{" "}
-                    <span className="font-normal text-neutral-400">
-                      (optional)
-                    </span>
+                <div className="field">
+                  <label htmlFor="request-note">
+                    Extra note <span style={{ fontWeight: 400, color: "var(--ink-3)" }}>(optional)</span>
                   </label>
-                  <textarea
-                    id="request-note"
-                    rows={3}
-                    maxLength={2000}
-                    value={note}
-                    onChange={(e) => setNote(e.target.value)}
-                    placeholder="Author, Form/Standard, MANEB or mock, Paper I or II…"
-                    className="w-full rounded-xl border border-line bg-white p-3.5 text-[16px] text-neutral-900 placeholder:text-neutral-400 transition focus:border-brand-700 focus:outline-none sm:text-sm"
-                  />
+                  <div className="control">
+                    <textarea
+                      id="request-note"
+                      rows={3}
+                      maxLength={2000}
+                      value={note}
+                      onChange={(e) => setNote(e.target.value)}
+                      placeholder="Author, Form/Standard, MANEB or mock, Paper I or II…"
+                      className="inp"
+                      style={{ height: "auto", padding: "12px 14px", borderRadius: 15 }}
+                    />
+                  </div>
                 </div>
 
                 {formError && (
-                  <p
-                    role="alert"
-                    className="rounded-xl border border-red-200 bg-red-50 px-3.5 py-2 text-xs text-red-700"
-                  >
+                  <p role="alert" className="field-err-box">
                     {formError}
                   </p>
                 )}
@@ -310,7 +317,8 @@ export function HelpScreen() {
                 <button
                   type="submit"
                   disabled={submitting}
-                  className="w-full rounded-full bg-linear-to-r from-brand-900 to-brand-500 py-3.5 text-sm font-semibold text-white shadow-md shadow-brand-700/20 transition hover:brightness-105 active:scale-[0.99] disabled:opacity-60"
+                  className="btn btn-primary"
+                  style={{ minHeight: 50, borderRadius: 14, fontSize: 15 }}
                 >
                   {submitting ? "Sending…" : "Send request"}
                 </button>
@@ -319,70 +327,92 @@ export function HelpScreen() {
           </section>
         </div>
 
-        {/* Right Column: Live-Filtered FAQ + Keyboard Shortcut */}
-        <section className="space-y-3.5 lg:col-span-6">
-          <div className="flex items-center justify-between">
-            <h2 className="text-base font-bold text-neutral-900">
-              Frequently asked questions
-            </h2>
-            <span className="text-xs text-neutral-500">
-              {filteredFaq.length}{" "}
-              {filteredFaq.length === 1 ? "answer" : "answers"}
-            </span>
-          </div>
-
-          <input
-            type="search"
-            value={faqQuery}
-            onChange={(e) => setFaqQuery(e.target.value)}
-            placeholder="Filter questions…"
-            aria-label="Search questions"
-            className="h-11 w-full rounded-xl border border-line bg-field px-4 text-[16px] text-neutral-900 placeholder:text-neutral-400 transition focus:border-brand-700 focus:bg-white focus:outline-none sm:text-sm"
-          />
-
-          {filteredFaq.length === 0 ? (
-            <div className="rounded-2xl border border-line bg-field p-6 text-center text-xs text-neutral-500">
-              No FAQ matched &ldquo;{faqQuery}&rdquo;. Use the form to ask us
-              directly!
+        {/* Right column: live-filtered FAQ + keyboard shortcut */}
+        <div className="stack">
+          <section>
+            <div className="row-between" style={{ marginBottom: 10 }}>
+              <h2 style={{ margin: 0, fontSize: 15, fontWeight: 700, color: "var(--ink)" }}>
+                Frequently asked questions
+              </h2>
+              <span style={{ fontSize: 12, color: "var(--ink-3)" }}>
+                {filteredFaq.length}{" "}
+                {filteredFaq.length === 1 ? "answer" : "answers"}
+              </span>
             </div>
-          ) : (
-            <div className="space-y-2.5">
-              {filteredFaq.map((item, idx) => (
-                <details
-                  key={item.id}
-                  id={item.id}
-                  open={idx === 0}
-                  className={cn(
-                    "group rounded-2xl border border-line bg-field/70 p-4 open:bg-white",
-                  )}
-                >
-                  <summary className="flex cursor-pointer list-none items-center justify-between gap-3 text-sm font-semibold text-neutral-900">
-                    <span>{item.q}</span>
-                    <span className="text-brand-700 transition group-open:rotate-45">
-                      +
-                    </span>
-                  </summary>
-                  <p className="mt-2.5 text-xs leading-relaxed text-neutral-600">
-                    {item.a}
-                  </p>
-                </details>
-              ))}
-            </div>
-          )}
 
-          <div className="rounded-2xl border border-line bg-field/60 p-4">
-            <p className="text-xs font-semibold text-neutral-800">
+            <div className="dash-search" style={{ margin: 0 }}>
+              <Search size={18} strokeWidth={1.9} aria-hidden="true" />
+              <input
+                type="search"
+                value={faqQuery}
+                onChange={(e) => setFaqQuery(e.target.value)}
+                placeholder="Filter questions…"
+                aria-label="Search questions"
+              />
+            </div>
+
+            {filteredFaq.length === 0 ? (
+              <div className="state" style={{ marginTop: 12 }}>
+                <h2>No match</h2>
+                <p>
+                  No FAQ matched &ldquo;{faqQuery}&rdquo;. Use the form to ask us
+                  directly!
+                </p>
+              </div>
+            ) : (
+              <div className="stack-sm" style={{ marginTop: 12 }}>
+                {filteredFaq.map((item, idx) => (
+                  <details
+                    key={item.id}
+                    id={item.id}
+                    open={idx === 0}
+                    className="faq-item"
+                  >
+                    <summary>
+                      <span>{item.q}</span>
+                      <span className="plus" aria-hidden="true">
+                        +
+                      </span>
+                    </summary>
+                    <p className="faq-a">{item.a}</p>
+                  </details>
+                ))}
+              </div>
+            )}
+          </section>
+
+          <div className="card">
+            <p
+              style={{
+                margin: 0,
+                fontSize: 13,
+                fontWeight: 700,
+                color: "var(--ink)",
+              }}
+            >
               Keyboard shortcut
             </p>
-            <p className="mt-1 text-xs text-neutral-600">
+            <p className="hint">
               Press{" "}
-              <kbd className="rounded border border-line bg-white px-1.5 py-0.5 font-mono text-[11px] font-bold text-brand-900">
+              <kbd
+                style={{
+                  display: "inline-block",
+                  padding: "1px 6px",
+                  border: "1px solid var(--line)",
+                  borderRadius: 6,
+                  background: "var(--paper)",
+                  fontFamily: "ui-monospace, Menlo, monospace",
+                  fontSize: 11,
+                  fontWeight: 700,
+                  color: "var(--ink)",
+                }}
+              >
                 /
               </kbd>{" "}
               on any library shelf to jump straight to the search box.
             </p>
           </div>
-        </section>
+        </div>
       </div>
     </AppShell>
   );

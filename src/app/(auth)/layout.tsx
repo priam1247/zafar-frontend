@@ -1,17 +1,13 @@
-import { PhoneShell } from "@/components/PhoneShell";
-
 /**
- * Shared layout for `/`, `/login`, `/signup`, `/verify`, `/forgot-password`:
- * centers the `PhoneShell` over the clean neutral canvas.
+ * Shared layout for `/`, `/login`, `/signup`, `/verify`, `/forgot-password`.
+ * Each page renders its own `PhoneShell` (`.page` + `.shell` frame) so this
+ * layout is a plain pass-through — the blueprint has no floating card on a
+ * separate canvas; the froth page *is* the canvas.
  */
 export default function AuthLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
-  return (
-    <div className="flex min-h-dvh w-full items-center justify-center sm:p-6">
-      {children}
-    </div>
-  );
+  return <>{children}</>;
 }
