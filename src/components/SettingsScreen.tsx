@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { ArrowLeft, X } from "lucide-react";
-import { AppShell } from "./AppShell";
+import { AppShell, resetAppShellSessionCache } from "./AppShell";
+import { usePreviewHref } from "@/lib/navigation";
 import { useToast } from "./ToastProvider";
 import {
   type QuotaResponse,
@@ -62,6 +63,7 @@ const BUCKET_META: Array<{
 
 export function SettingsScreen() {
   const router = useRouter();
+  const withPreview = usePreviewHref();
   const { showToast } = useToast();
 
   const [name, setName] = useState("Student");
@@ -147,6 +149,7 @@ export function SettingsScreen() {
   }
 
   function handleSignOut() {
+    resetAppShellSessionCache();
     signOut();
     router.replace("/login?switch=1");
   }
@@ -157,7 +160,7 @@ export function SettingsScreen() {
       title="Settings"
       subtitle="Your Study Malawi account, today's server download allowances, and recent download activity on this device."
     >
-      <Link href="/home" className="settings-return btn btn-outline btn-sm">
+      <Link href={withPreview("/home")} className="settings-return btn btn-outline btn-sm">
         <ArrowLeft size={16} aria-hidden="true" />
         Back to Home
       </Link>
@@ -203,7 +206,7 @@ export function SettingsScreen() {
                 <label htmlFor="settingsDisplayName" className="sr-only">
                   Display name
                 </label>
-                <div className="row-wrap" style={{ flexWrap: "nowrap" }}>
+                <div className="row-wrap settings-name-actions">
                   <input
                     id="settingsDisplayName"
                     type="text"
@@ -254,20 +257,20 @@ export function SettingsScreen() {
                 </button>
               )}
               <Link
-                href={
+                href={withPreview(
                   email
                     ? `/forgot-password?email=${encodeURIComponent(email)}`
-                    : "/forgot-password"
-                }
+                    : "/forgot-password",
+                )}
                 className="btn btn-outline btn-sm"
               >
                 Reset password
               </Link>
-              <Link href="/help" className="btn btn-outline btn-sm">
+              <Link href={withPreview("/help")} className="btn btn-outline btn-sm">
                 Help &amp; FAQ
               </Link>
               {adminRole && (
-                <Link href="/admin" className="btn btn-primary btn-sm">
+                <Link href={withPreview("/admin")} className="btn btn-primary btn-sm">
                   Open Admin Portal
                 </Link>
               )}

@@ -168,17 +168,12 @@ test("Domain root (/) and Auth pages (Login, Sign Up, Verify Email) render real 
 
   const verifyHtml = fs.readFileSync(path.join(WEB, "verify.html"), "utf8");
   assert.ok(
-    verifyHtml.includes("Verify Email"),
-    "verify.html renders Verify Email header",
+    verifyHtml.includes("Checking your verification link"),
+    "verify.html waits to render until its email/link state is resolved",
   );
-  assert.ok(
-    verifyHtml.includes("Check your email inbox"),
-    "verify.html renders inbox instruction card",
-  );
-  assert.ok(
-    verifyHtml.includes("Enter 6-digit code"),
-    "verify.html renders 6-digit OTP prompt",
-  );
+  const verifySource = fs.readFileSync(path.join(SRC, "components/VerifyScreen.tsx"), "utf8");
+  assert.ok(verifySource.includes("Check your email inbox"));
+  assert.ok(verifySource.includes("Enter 6-digit code"));
 });
 
 test("Security: zero Google client secrets (GOCSPX-) or private keys in src/ or web/", () => {
@@ -303,12 +298,54 @@ test("Mobile navigation, drawer, settings return, home icons, and owner maintena
   assert.ok(shell.includes('shortLabel: "Marking Keys"'));
   assert.ok(shell.includes('body.style.position = "fixed"') && shell.includes("window.scrollTo(0, scrollY)"));
   assert.ok(css.includes("overscroll-behavior: contain"));
-  assert.ok(settings.includes('href="/home"') && settings.includes("Back to Home"));
+  assert.ok(settings.includes('href={withPreview("/home")}') && settings.includes("Back to Home"));
   assert.ok(admin.includes('role="switch"') && admin.includes("aria-checked={maintenance}"));
   assert.ok(admin.includes("setMaintenance((enabled) => !enabled)"));
   assert.ok(css.includes("grid-template-columns: repeat(5, minmax(0, 1fr))"));
   assert.ok(css.includes("white-space: nowrap") && css.includes("min-height: 44px"));
   assert.ok(css.includes(".home-quick-icon { width: 38px; height: 38px; border-radius: 0; color: #000; background: transparent; }"));
+});
+
+test("Signed-in static routes do not preload the auth-only hero image", () => {
+  for (const route of ["home", "admin", "books", "dashboard", "settings"]) {
+    const html = fs.readFileSync(path.join(WEB, `${route}.html`), "utf8");
+    assert.doesNotMatch(html, /<link[^>]+rel="preload"[^>]+href="\/hero\.webp"/);
+  }
+});
+
+test("Mobile shelf file cards use a single readable column", () => {
+  const css = fs.readFileSync(path.join(SRC, "app/globals.css"), "utf8");
+  const shelfGrid = css.match(/\.dash-grid\s*\{([^}]+)\}/)?.[1] ?? "";
+  assert.match(shelfGrid, /grid-template-columns:\s*minmax\(0,\s*1fr\)/);
+  assert.match(css, /@media\s*\(min-width:\s*600px\)[\s\S]*?\.dash-grid\s*\{\s*grid-template-columns:\s*repeat\(2,\s*minmax\(0,\s*1fr\)\)/);
+});
+
+test("Mobile viewport and functional audit regressions are guarded", () => {
+  const css = fs.readFileSync(path.join(SRC, "app/globals.css"), "utf8");
+  const shell = fs.readFileSync(path.join(SRC, "components/AppShell.tsx"), "utf8");
+  const shelf = fs.readFileSync(path.join(SRC, "components/ShelfScreen.tsx"), "utf8");
+  const home = fs.readFileSync(path.join(SRC, "components/HomeScreen.tsx"), "utf8");
+  const settings = fs.readFileSync(path.join(SRC, "components/SettingsScreen.tsx"), "utf8");
+  const auth = fs.readFileSync(path.join(SRC, "components/AuthScreen.tsx"), "utf8");
+  const verify = fs.readFileSync(path.join(SRC, "components/VerifyScreen.tsx"), "utf8");
+  const api = fs.readFileSync(path.join(SRC, "lib/api.ts"), "utf8");
+  const admin = fs.readFileSync(path.join(SRC, "components/AdminScreen.tsx"), "utf8");
+  assert.ok(css.includes(".topbar-actions") && css.includes("flex-wrap: nowrap"));
+  assert.ok(css.includes("grid-template-columns: minmax(0, 1fr)"));
+  assert.ok(css.includes(".home-category-copy small") && css.includes("overflow-wrap: anywhere"));
+  assert.ok(css.includes(".settings-name-actions") && css.includes("min-height: 44px"));
+  assert.ok(css.includes("font-size: 16px") && css.includes(".dash-tabs.scroll button"));
+  assert.ok(shelf.includes("urlInitialized") && shelf.includes("window.history.replaceState"));
+  assert.ok(shelf.includes("signal: controller.signal"));
+  assert.ok(home.includes('replace(/\\.pdf$/i, "")') && home.includes("withPreview(featuredHref(doc))"));
+  assert.ok(settings.includes("resetAppShellSessionCache()"));
+  assert.ok(shell.includes("resetAppShellSessionCache") && !shell.includes("cachedIsAdminMem"));
+  assert.ok(api.includes("DOWNLOAD_TIMEOUT_MS = 120_000") && api.includes("new Blob([responseBlob], { type: blobType })"));
+  assert.ok(auth.includes('host === "localhost"') && auth.includes('enterKeyHint={isLogin ? "done" : "next"}'));
+  assert.ok(auth.includes("await resendThenOpenVerification") && auth.includes("inert={googlePending}"));
+  assert.ok(verify.includes("if (!ready)"));
+  assert.ok(admin.includes("panelLoadSeqRef") && !admin.includes('a.target = "_blank"'));
+  assert.ok(admin.includes("ref={active ? activeAdminTabRef : null}"));
 });
 
 test("Mobile sign-in is compact enough to show both auth actions without a long scroll", () => {

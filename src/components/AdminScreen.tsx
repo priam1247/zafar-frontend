@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
@@ -186,6 +186,8 @@ export function AdminScreen() {
   const [gateErr, setGateErr] = useState<string>("");
   const [adminMe, setAdminMe] = useState<AdminWhoami | null>(null);
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
+  const panelLoadSeqRef = useRef(0);
+  const activeAdminTabRef = useRef<HTMLButtonElement | null>(null);
 
   // Panel states
   const [overview, setOverview] = useState<OverviewData | null>(null);
@@ -208,17 +210,18 @@ export function AdminScreen() {
   const [confirmBusy, setConfirmBusy] = useState(false);
   const confirmTrapRef = useFocusTrap(Boolean(confirmAction));
 
-  // 300 ms debounce on user search so typing doesn't fire a request per keystroke
+  // 300 ms debounce on user search so typing doesn't fire a request per keystroke.
+  // Clear commits an empty query immediately; the timer then becomes a no-op.
   useEffect(() => {
     const id = setTimeout(() => {
       const next = userSearchInput.trim();
-      setUserQuery((prev) => {
-        if (prev !== next) setUserOffset(0);
-        return next;
-      });
+      if (next !== userQuery) {
+        setUserQuery(next);
+        setUserOffset(0);
+      }
     }, 300);
     return () => clearTimeout(id);
-  }, [userSearchInput]);
+  }, [userSearchInput, userQuery]);
 
   useEffect(() => {
     if (!confirmAction) return;
@@ -292,10 +295,12 @@ export function AdminScreen() {
 
   const loadPanel = useCallback(
     async (tab: AdminTab) => {
+      const requestId = ++panelLoadSeqRef.current;
       setPanelLoading(true);
       try {
         if (tab === "overview") {
           const r = await adminRequest<OverviewData>("/admin/overview?days=14");
+          if (requestId !== panelLoadSeqRef.current) return;
           setOverview(r.data || {});
         } else if (tab === "users") {
           const qs = new URLSearchParams({
@@ -306,6 +311,7 @@ export function AdminScreen() {
           const r = await adminRequest<AdminUserRow[]>(
             `/admin/users?${qs.toString()}`,
           );
+          if (requestId !== panelLoadSeqRef.current) return;
           setUsers(Array.isArray(r.data) ? r.data : []);
           setUsersTotal(r.total);
         } else if (tab === "moderation") {
@@ -317,10 +323,12 @@ export function AdminScreen() {
               "/admin/reports?status=open&limit=50",
             ),
           ]);
+          if (requestId !== panelLoadSeqRef.current) return;
           setOpenRequests(Array.isArray(reqs.data) ? reqs.data : []);
           setOpenReports(Array.isArray(reps.data) ? reps.data : []);
         } else if (tab === "settings") {
           const r = await adminRequest<AdminSettingsPayload>("/admin/settings");
+          if (requestId !== panelLoadSeqRef.current) return;
           const s = r.data || {};
           setAnnouncement(s.announcement || "");
           setMaintenance(Boolean(s.maintenance));
@@ -343,23 +351,26 @@ export function AdminScreen() {
           });
         } else if (tab === "security") {
           const r = await adminRequest<AuditRow[]>("/admin/audit?limit=50");
+          if (requestId !== panelLoadSeqRef.current) return;
           setAuditRows(Array.isArray(r.data) ? r.data : []);
         } else if (tab === "ops") {
           const [r, dh] = await Promise.all([
             adminRequest<OpsData>("/admin/ops"),
             fetchDriveHealth(),
           ]);
+          if (requestId !== panelLoadSeqRef.current) return;
           setOpsData(r.data || {});
           setDriveHealth(dh);
         }
       } catch (err) {
+        if (requestId !== panelLoadSeqRef.current) return;
         if (isMissingAdminApi(err)) {
           setGateState("missing");
           return;
         }
         showToast(describeAdminError(err));
       } finally {
-        setPanelLoading(false);
+        if (requestId === panelLoadSeqRef.current) setPanelLoading(false);
       }
     },
     [userOffset, userQuery, showToast],
@@ -368,7 +379,18 @@ export function AdminScreen() {
   useEffect(() => {
     if (gateState !== "ready") return;
     void loadPanel(activeTab);
+    return () => {
+      panelLoadSeqRef.current += 1;
+    };
   }, [gateState, activeTab, loadPanel]);
+
+  useEffect(() => {
+    activeAdminTabRef.current?.scrollIntoView({
+      block: "nearest",
+      inline: "nearest",
+      behavior: "smooth",
+    });
+  }, [activeTab, gateState]);
 
   async function executeConfirmedAction() {
     if (!confirmAction || confirmBusy) return;
@@ -490,7 +512,6 @@ export function AdminScreen() {
         a.href = r.data.url;
         a.download = `study-malawi-${kind}-${new Date().toISOString().slice(0, 10)}.csv`;
         a.rel = "noopener noreferrer";
-        a.target = "_blank";
         document.body.appendChild(a);
         a.click();
         a.remove();
@@ -599,7 +620,7 @@ export function AdminScreen() {
           <div
             role="tablist"
             aria-label="Admin sections"
-            className="dash-tabs scroll"
+            className="dash-tabs scroll admin-tabs"
           >
             {allowedTabs.map((t) => {
               const active = activeTab === t.id;
@@ -609,6 +630,7 @@ export function AdminScreen() {
                   type="button"
                   role="tab"
                   aria-selected={active}
+                  ref={active ? activeAdminTabRef : null}
                   onClick={() => setActiveTab(t.id)}
                   className={active ? "on" : ""}
                 >
@@ -930,6 +952,7 @@ export function AdminScreen() {
                     {openRequests.map((r) => (
                       <div
                         key={String(r.id)}
+                        className="admin-moderation-row"
                         style={{
                           display: "flex",
                           flexWrap: "wrap",
@@ -942,7 +965,7 @@ export function AdminScreen() {
                           borderRadius: 12,
                         }}
                       >
-                        <div style={{ minWidth: 0, flex: 1 }}>
+                        <div className="admin-moderation-content" style={{ minWidth: 0, flex: 1 }}>
                           <div className="row-wrap" style={{ gap: 8 }}>
                             {r.section && (
                               <span
@@ -977,6 +1000,7 @@ export function AdminScreen() {
                             </p>
                           )}
                           <p
+                            className="admin-requester-email"
                             style={{
                               margin: "5px 0 0",
                               fontSize: 11.5,
@@ -1009,6 +1033,7 @@ export function AdminScreen() {
                     {openReports.map((rep) => (
                       <div
                         key={String(rep.id)}
+                        className="admin-moderation-row"
                         style={{
                           display: "flex",
                           flexWrap: "wrap",
@@ -1021,7 +1046,7 @@ export function AdminScreen() {
                           borderRadius: 12,
                         }}
                       >
-                        <div style={{ minWidth: 0, flex: 1 }}>
+                        <div className="admin-moderation-content" style={{ minWidth: 0, flex: 1 }}>
                           <p
                             style={{
                               margin: 0,

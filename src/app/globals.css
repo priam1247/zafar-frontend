@@ -777,14 +777,22 @@
   }
 
   .google-slot {
-    position: absolute;
-    inset: 0;
+    display: none;
+    width: 100%;
+    min-height: 48px;
+    overflow: hidden;
+    border-radius: 17px;
+  }
+
+  .google-wrap[data-google-ready="true"] .google-slot {
     display: flex;
     align-items: center;
     justify-content: center;
-    overflow: hidden;
-    border-radius: 17px;
-    opacity: 0.01;
+  }
+
+  .google-wrap[data-google-pending="true"] .google-slot {
+    pointer-events: none;
+    opacity: 0.55;
   }
 
   /* ==========================================================
@@ -983,7 +991,7 @@
     max-width: 960px;
     margin: 0 auto;
     padding: 18px 16px 112px;
-    padding-bottom: calc(64px + env(safe-area-inset-bottom));
+    padding-bottom: calc(96px + env(safe-area-inset-bottom));
   }
 
   .dash-body.wide {
@@ -1169,11 +1177,26 @@
   .dash-tabs.scroll {
     margin: 0 0 18px;
     overflow-x: auto;
-    scrollbar-width: none;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--primary) var(--line);
+    scroll-padding-inline: 12px;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .dash-tabs.scroll button {
+    flex: 0 0 auto;
+    min-width: max-content;
+    padding-inline: 12px;
   }
 
   .dash-tabs.scroll::-webkit-scrollbar {
-    display: none;
+    height: 4px;
+  }
+
+  .dash-tabs.scroll::-webkit-scrollbar-thumb {
+    border-radius: 4px;
+    background: var(--primary);
   }
 
   .dash-tabs.scroll button {
@@ -1229,14 +1252,20 @@
     color: var(--ink);
   }
 
-  /* shelf result grid: 2 columns on phones, 3 from 720px, 4 from 1180px */
+  /* Keep file cards readable on phones; add columns as the viewport widens. */
 
   .dash-grid {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: minmax(0, 1fr);
     gap: 14px 12px;
     padding: 16px 16px 28px;
     padding-bottom: max(28px, env(safe-area-inset-bottom));
+  }
+
+  @media (min-width: 600px) {
+    .dash-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
   }
 
   @media (min-width: 720px) {
@@ -1315,6 +1344,18 @@
     margin-top: 7px;
     font-size: 11.5px;
     color: var(--ink-3);
+  }
+
+  .card-meta-category {
+    display: inline-flex;
+    min-width: 0;
+    align-items: baseline;
+    gap: 5px;
+  }
+
+  .card-meta-category > span:last-child {
+    min-width: 0;
+    overflow-wrap: anywhere;
   }
 
   .dash-card .card-foot {
@@ -1572,6 +1613,7 @@
 
   .inp::placeholder {
     color: #9fb0ae;
+    text-overflow: ellipsis;
   }
 
   .inp:focus {
@@ -2902,5 +2944,201 @@ select.select-clean {
   .tabbar a svg {
     width: 17px;
     height: 17px;
+  }
+}
+
+/* Phone-width fixes: prevent header wrapping, text clipping, iOS zoom, and tiny controls. */
+.quota-count {
+  display: none;
+}
+
+@media (max-width: 600px) {
+  .dash-top {
+    min-width: 0;
+    gap: 6px;
+    padding-inline: 12px;
+    overflow: hidden;
+  }
+
+  .dash-head {
+    flex: 1 1 auto;
+    min-width: 0;
+    overflow: hidden;
+  }
+
+  .dash-head .brand {
+    min-width: 0;
+    flex-shrink: 1;
+    gap: 5px;
+    overflow: hidden;
+    font-size: 14px;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+
+  .dash-head > .tag {
+    display: none;
+  }
+
+  .topbar-actions {
+    flex: 0 0 auto;
+    flex-wrap: nowrap;
+    gap: 4px;
+    margin-left: 0;
+  }
+
+  .dash-top .icon-btn {
+    flex: 0 0 40px;
+    width: 40px;
+    height: 40px;
+  }
+
+  .quota-pill {
+    display: inline-flex;
+    flex: 0 0 48px;
+    justify-content: center;
+    width: 48px;
+    height: 40px;
+    gap: 5px;
+    padding: 0 6px;
+  }
+
+  .quota-pill .quota-text {
+    display: none;
+  }
+
+  .quota-pill .quota-count {
+    display: inline;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .dash-search input {
+    font-size: 16px;
+    text-overflow: ellipsis;
+  }
+
+  .dash-search input::placeholder {
+    text-overflow: ellipsis;
+  }
+
+  .dash-tabs:not(.scroll) button {
+    flex: 0 0 auto;
+    min-width: max-content;
+    padding-inline: 12px;
+  }
+
+  .dash-tabs:not(.scroll) {
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    scrollbar-color: var(--primary) var(--line);
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .chip {
+    height: 44px;
+  }
+
+  .btn-sm {
+    min-height: 44px;
+  }
+
+  .inp-sm {
+    min-height: 44px;
+    font-size: 16px;
+  }
+
+  select.inp {
+    max-width: 100%;
+    text-overflow: ellipsis;
+  }
+
+  .modal-close,
+  .dash-search .clear-x {
+    width: 44px;
+    height: 44px;
+    min-width: 44px;
+  }
+
+  .dash-card .card-foot .btn {
+    min-height: 44px;
+  }
+
+  .home-category-copy strong,
+  .home-category-copy small,
+  .home-quick-copy strong {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .home-featured-meta {
+    overflow: visible;
+    text-overflow: clip;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+
+  .tabbar a {
+    font-size: 10px;
+  }
+
+  .tabbar a.tabbar-link-marking-keys {
+    font-size: 10px;
+    letter-spacing: -0.04em;
+  }
+}
+
+@media (max-width: 600px) {
+  .settings-name-actions {
+    flex-wrap: wrap;
+  }
+
+  .settings-name-actions input {
+    flex: 1 1 100% !important;
+    width: 100%;
+  }
+}
+
+@media (max-width: 520px) {
+  .home-quick-grid,
+  .home-featured-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 360px) {
+  .dash-top {
+    padding-inline: 8px;
+  }
+
+  .dash-head .brand {
+    font-size: 13px;
+  }
+}
+
+.admin-moderation-content {
+  overflow-wrap: anywhere;
+}
+
+.admin-requester-email {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+.admin-moderation-content p {
+  overflow-wrap: anywhere;
+}
+
+@media (max-width: 480px) {
+  .admin-moderation-row > .admin-moderation-content {
+    flex: 1 1 100% !important;
+    width: 100%;
+  }
+
+  .admin-moderation-row > button {
+    min-height: 44px;
+    margin-left: auto;
   }
 }

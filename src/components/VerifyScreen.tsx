@@ -14,6 +14,7 @@ import {
   getPendingUsername,
   setPendingAuth,
 } from "@/lib/pending-auth";
+import { preservePreviewParams, usePreviewHref } from "@/lib/navigation";
 
 const RESEND_SECONDS = 30;
 
@@ -31,6 +32,7 @@ export function VerifyScreen({
   onVerified: (result: SuccessResult) => void;
 }) {
   const router = useRouter();
+  const withPreview = usePreviewHref();
   const { showToast } = useToast();
 
   const [email, setEmail] = useState("");
@@ -53,7 +55,7 @@ export function VerifyScreen({
     const stored = getPendingEmail();
     const resolved = paramEmail || stored;
     if (!resolved) {
-      router.replace("/signup");
+      router.replace(preservePreviewParams("/signup", window.location.search));
       return;
     }
     if (paramEmail) {
@@ -65,6 +67,9 @@ export function VerifyScreen({
       setSecondsLeft(0);
     }
     setEmail(resolved);
+    if (params.get("resendFailed") === "1") {
+      setOtpError("We couldn't send a fresh code. Enter your existing code or try resending again shortly.");
+    }
     setReady(true);
   }, [router]);
 
@@ -86,7 +91,7 @@ export function VerifyScreen({
     const query = verified
       ? `/login?email=${encodeURIComponent(email)}&verified=1`
       : `/login?email=${encodeURIComponent(email)}`;
-    router.push(query);
+    router.push(withPreview(query));
   }
 
   async function sendFreshCode() {
@@ -156,7 +161,7 @@ export function VerifyScreen({
       if (code === "account_missing") {
         // Nothing to verify for that address — start over at sign-up.
         showToast("That email is not registered — create an account first.");
-        router.replace("/signup");
+        router.replace(withPreview("/signup"));
         return;
       }
       if (code === "code_expired") {
@@ -179,9 +184,17 @@ export function VerifyScreen({
     }
   }
 
+  if (!ready) {
+    return (
+      <div className="boot" role="status">
+        Checking your verification link…
+      </div>
+    );
+  }
+
   return (
     <>
-      <HeroHeader short backHref="/signup" backLabel="Back to sign up" showBrand />
+      <HeroHeader short backHref={withPreview("/signup")} backLabel="Back to sign up" showBrand />
 
       <section className="panel anim">
         <h1 className="h2">Verify Email</h1>

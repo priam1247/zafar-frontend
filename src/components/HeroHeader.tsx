@@ -28,7 +28,7 @@ export function HeroHeader({
       <img
         src="/hero.webp"
         alt="Students choosing books from library shelves"
-        fetchPriority="high"
+        loading="lazy"
         decoding="async"
       />
       <div className="hero-scrim" />
