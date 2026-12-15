@@ -119,6 +119,8 @@
   /* ---------- page frame, grain, ghost word ---------- */
 
   .page {
+    width: 100%;
+    min-width: 0;
     min-height: 100dvh;
     position: relative;
     overflow-x: clip;
@@ -140,6 +142,7 @@
     position: relative;
     z-index: 2;
     width: min(100%, 480px);
+    min-width: 0;
     margin-inline: auto;
     min-height: 100dvh;
     display: flex;
@@ -148,6 +151,8 @@
   }
 
   .shell > main {
+    width: 100%;
+    min-width: 0;
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -257,6 +262,7 @@
   .panel {
     position: relative;
     z-index: 3;
+    min-width: 0;
     margin-top: -56px;
     background: var(--paper);
     border-top: 1px solid var(--line);
@@ -2704,4 +2710,98 @@ select.select-clean {
   .home-quick-card { gap: 7px; padding: 10px 8px; font-size: 12px; }
   .home-quick-icon { width: 34px; height: 34px; }
   .home-featured-card { padding: 12px; }
+}
+
+/* Compact phone sign-in: keep the primary action and account switch in the first viewport. */
+@media (max-width: 600px) {
+  .hero-login {
+    height: clamp(140px, 22dvh, 180px);
+  }
+
+  .panel.auth-login-panel {
+    margin-top: -32px;
+    padding: 16px 20px max(12px, env(safe-area-inset-bottom));
+  }
+
+  .auth-login-panel .h2 {
+    font-size: 22px;
+    line-height: 1.1;
+  }
+
+  .auth-login-panel .sub {
+    margin-top: 4px;
+    font-size: 14px;
+    line-height: 1.35;
+  }
+
+  .auth-login-panel .google-wrap {
+    margin-top: 10px;
+  }
+
+  .auth-login-panel .google-wrap .btn {
+    min-height: 48px;
+    border-radius: 14px;
+    font-size: 14px;
+  }
+
+  .auth-login-panel .divider {
+    margin: 9px 0;
+    font-size: 11.5px;
+  }
+
+  .auth-login-panel .mt20 {
+    margin-top: 8px;
+  }
+
+  .auth-login-panel .field {
+    margin-bottom: 8px;
+  }
+
+  .auth-login-panel .field > label {
+    margin-bottom: 4px;
+    font-size: 12.5px;
+    line-height: 18px;
+  }
+
+  .auth-login-panel .control input {
+    height: 48px;
+    border-radius: 12px;
+  }
+
+  .auth-login-panel .link-row {
+    margin: 0 0 8px;
+    font-size: 13px;
+  }
+
+  .auth-login-panel .link-row a {
+    font-size: 13px;
+  }
+
+  .auth-login-panel .btn-primary {
+    min-height: 50px;
+    border-radius: 14px;
+    font-size: 15px;
+  }
+
+  .auth-login-panel .panel-foot {
+    margin-top: 12px;
+    padding-top: 0;
+    font-size: 12.5px;
+    line-height: 1.35;
+  }
+
+  .auth-login-panel .small-note {
+    display: none;
+  }
+
+  .panel,
+  .panel > *,
+  .panel p,
+  .panel h1,
+  .panel h2,
+  .panel-foot,
+  .notice,
+  .msg-error {
+    overflow-wrap: anywhere;
+  }
 }

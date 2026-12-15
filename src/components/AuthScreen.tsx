@@ -511,16 +511,17 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
     <>
       <HeroHeader
         short={!isLogin}
+        compact={isLogin}
         showBrand
         backHref={isLogin ? undefined : "/"}
         backLabel="Back to sign in"
       />
 
-      <section className="panel anim">
+      <section className={isLogin ? "panel anim auth-login-panel" : "panel anim"}>
         <h1 className="h2">{isLogin ? "Welcome back" : "Create your free account"}</h1>
         <p className="sub">
           {isLogin
-            ? "Sign in with the email you used to create your account."
+            ? "Sign in to continue to your library."
             : "All we need is an email and a password — the library is yours."}
         </p>
 
