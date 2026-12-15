@@ -2633,8 +2633,7 @@ select.select-clean {
 
 .home-greet-icon,
 .home-category-icon,
-.home-quick-icon,
-.home-featured-icon {
+.home-quick-icon {
   display: inline-flex;
   flex: 0 0 auto;
   align-items: center;
@@ -2684,7 +2683,9 @@ select.select-clean {
 .home-quick-icon.marking-keys { color: #a14845; background: #fae9e7; }
 .home-featured-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .home-featured-card { display: flex; flex-direction: column; align-items: flex-start; min-height: 164px; padding: 15px; }
-.home-featured-icon { width: 40px; height: 40px; margin-bottom: 12px; border-radius: 12px; }
+.home-featured-preview { display: flex; align-items: center; justify-content: center; width: 100%; height: 150px; margin-bottom: 12px; overflow: hidden; border-radius: 10px; background: var(--bg-soft); }
+.home-featured-preview img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.home-featured-placeholder { display: grid; width: 100%; height: 100%; place-items: center; color: var(--primary-deep); }
 .home-featured-name { display: -webkit-box; overflow: hidden; width: 100%; color: var(--ink); font-size: 13px; line-height: 1.45; font-weight: 700; overflow-wrap: anywhere; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 .home-featured-meta { overflow: hidden; width: 100%; margin-top: 4px; color: var(--ink-3); font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
 .home-featured-open { display: inline-flex; align-items: center; gap: 5px; margin-top: auto; padding-top: 12px; color: var(--primary-deep); font-size: 11.5px; font-weight: 700; }

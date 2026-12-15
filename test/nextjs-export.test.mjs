@@ -306,7 +306,14 @@ test("Home landing uses live catalogue/config data and only links to real shelve
   assert.ok(homeSource.includes("/dashboard?section=primary") && homeSource.includes("/marking-keys"));
   assert.ok(apiSource.includes('export const HOME_ROUTE = "/home"') && apiSource.includes("HomeSummary"));
   assert.ok(!homeSource.includes("home-search") && !homeSource.includes("SEARCH_SECTIONS"));
-  assert.ok(!homeSource.includes("/drive/papers?") && !homeSource.includes("thumb"));
+  assert.ok(!homeSource.includes("/drive/papers?"));
+  assert.ok(
+    homeSource.includes("fetchDriveThumbnailBlob") &&
+      homeSource.includes("IntersectionObserver") &&
+      homeSource.includes("URL.createObjectURL") &&
+      homeSource.includes("URL.revokeObjectURL"),
+  );
+  assert.ok(apiSource.includes("/drive/thumbnail/") && apiSource.includes('Accept: "image/jpeg"'));
 
   const demoSource = fs.readFileSync(path.join(SRC, "lib/demo.ts"), "utf8");
   assert.ok(demoSource.includes('pathname === "/drive/summary"'));
