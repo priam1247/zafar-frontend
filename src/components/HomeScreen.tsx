@@ -36,7 +36,7 @@ type SectionInfo = {
 const SECTIONS: SectionInfo[] = [
   { id: "books", label: "Books", href: "/books", icon: BookOpen },
   { id: "papers", label: "Past Papers", href: "/dashboard", icon: FileText },
-  { id: "primary", label: "Primary Papers", href: "/dashboard?section=primary", icon: GraduationCap },
+  { id: "primary", label: "Primary Papers", href: "/primary-papers", icon: GraduationCap },
   { id: "notes", label: "Notes", href: "/notes", icon: NotebookPen },
   { id: "marking-keys", label: "Marking Keys", href: "/marking-keys", icon: KeyRound },
 ];
@@ -235,7 +235,7 @@ export function HomeScreen() {
               </span>
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
-            <Link className="home-category" href={withPreview("/dashboard?section=primary")}>
+            <Link className="home-category" href={withPreview("/primary-papers")}>
               <span className="home-category-icon primary"><GraduationCap size={22} aria-hidden="true" /></span>
               <span className="home-category-copy">
                 <strong>Primary school</strong>

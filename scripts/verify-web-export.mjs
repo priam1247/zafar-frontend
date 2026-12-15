@@ -23,6 +23,7 @@ const REQUIRED_HTML = [
   "home.html",
   "books.html",
   "dashboard.html",
+  "primary-papers.html",
   "notes.html",
   "marking-keys.html",
   "settings.html",

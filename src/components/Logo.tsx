@@ -8,8 +8,8 @@
  */
 
 export function Logo({ size = 26, mono = false }: { size?: number; mono?: boolean }) {
-  const sun = mono ? "#f8fcff" : "#c49172";
-  const book = mono ? "#f8fcff" : "#013330";
+  const sun = mono ? "#f4f5f3" : "#1d7390";
+  const book = mono ? "#f4f5f3" : "#135166";
   return (
     <svg
       width={size}

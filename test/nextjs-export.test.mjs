@@ -88,6 +88,7 @@ test("Next.js static export generates all routes and Cloudflare files in web/", 
     "home.html",
     "books.html",
     "dashboard.html",
+    "primary-papers.html",
     "notes.html",
     "marking-keys.html",
     "settings.html",
@@ -228,6 +229,7 @@ test("Cloudflare _headers, _redirects, and theme colors are valid and unified", 
     "/home.html",
     "/books.html",
     "/dashboard.html",
+    "/primary-papers.html",
     "/notes.html",
     "/marking-keys.html",
     "/settings.html",
@@ -244,11 +246,11 @@ test("Cloudflare _headers, _redirects, and theme colors are valid and unified", 
     fs.readFileSync(path.join(WEB, "manifest.webmanifest"), "utf8"),
   );
   const loginHtml = fs.readFileSync(path.join(WEB, "login.html"), "utf8");
-  assert.equal(manifest.theme_color, "#013330");
+  assert.equal(manifest.theme_color, "#135166");
   assert.equal(manifest.start_url, "/home");
   assert.ok(
-    loginHtml.includes('name="theme-color" content="#013330"'),
-    "HTML meta theme-color matches manifest theme_color (#013330)",
+    loginHtml.includes('name="theme-color" content="#135166"'),
+    "HTML meta theme-color matches manifest theme_color (#135166)",
   );
 });
 
@@ -283,10 +285,46 @@ test("Static preview server serves /, clean paths, and 301-redirects legacy .htm
   const papersRes = await fetch(`${baseUrl}/dashboard`, { redirect: "manual" });
   assert.equal(papersRes.status, 200);
 
+  const primaryPapersRes = await fetch(`${baseUrl}/primary-papers`, { redirect: "manual" });
+  assert.equal(primaryPapersRes.status, 200);
+
+  const legacyPrimaryPapersRes = await fetch(`${baseUrl}/primary-papers.html`, { redirect: "manual" });
+  assert.equal(legacyPrimaryPapersRes.status, 301);
+  assert.equal(legacyPrimaryPapersRes.headers.get("location"), "/primary-papers");
+
   const missingRes = await fetch(`${baseUrl}/non-existent-route-xyz`, {
     redirect: "manual",
   });
   assert.equal(missingRes.status, 404);
+});
+
+test("PR #64 palette, standalone Primary Papers route, and explicit quota resource labels stay consistent", () => {
+  const css = fs.readFileSync(path.join(SRC, "app/globals.css"), "utf8");
+  const layout = fs.readFileSync(path.join(SRC, "app/layout.tsx"), "utf8");
+  const shelf = fs.readFileSync(path.join(SRC, "components/ShelfScreen.tsx"), "utf8");
+  const shell = fs.readFileSync(path.join(SRC, "components/AppShell.tsx"), "utf8");
+  const home = fs.readFileSync(path.join(SRC, "components/HomeScreen.tsx"), "utf8");
+  const settings = fs.readFileSync(path.join(SRC, "components/SettingsScreen.tsx"), "utf8");
+  const primaryPage = fs.readFileSync(path.join(SRC, "app/primary-papers/page.tsx"), "utf8");
+  const redirects = fs.readFileSync(path.join(ROOT, "public/_redirects"), "utf8");
+
+  assert.ok(css.includes("--color-brand-900: #135166") && css.includes("--color-brand-700: #16607a"));
+  assert.ok(css.includes("--color-brand-500: #1d7390") && css.includes("--color-canvas: #f4f5f3"));
+  assert.ok(css.includes("--color-field: #f7f7f5") && css.includes("--color-line: #e2e2df"));
+  assert.ok(layout.includes('themeColor: "#135166"'));
+  assert.doesNotMatch(css, /#013330|#0c7570|#1cb5b0|#f8fcff|#eef5f6/);
+
+  assert.ok(primaryPage.includes('title: "Primary Papers"') && primaryPage.includes('variant="primary"'));
+  assert.ok(home.includes('href: "/primary-papers"') && home.includes('withPreview("/primary-papers")'));
+  assert.ok(shell.includes('href: "/primary-papers"') && shell.includes('label: "Primary Papers"'));
+  assert.ok(shelf.includes('title: "Primary Papers"') && shelf.includes('activeSection === "primary"'));
+  assert.ok(shelf.includes('destination.pathname = "/primary-papers"'));
+  assert.ok(redirects.includes("/primary-papers.html /primary-papers 301"));
+
+  assert.ok(shell.includes("remaining today") && shell.includes("quotaNoun(quotaBadge.section"));
+  assert.ok(settings.includes("remaining`"));
+  assert.ok(css.includes(".quota-pill .quota-text") && css.includes("white-space: normal"));
+  assert.ok(css.includes(".quota-pill .quota-count") && css.includes("display: none"));
 });
 
 test("Mobile navigation, drawer, settings return, home icons, and owner maintenance controls are usable", () => {
@@ -295,13 +333,13 @@ test("Mobile navigation, drawer, settings return, home icons, and owner maintena
   const admin = fs.readFileSync(path.join(SRC, "components/AdminScreen.tsx"), "utf8");
   const css = fs.readFileSync(path.join(SRC, "app/globals.css"), "utf8");
   assert.ok(shell.includes('className="tabbar"') && shell.includes("<span>{shortLabel}</span>"));
-  assert.ok(shell.includes('shortLabel: "Marking Keys"'));
+  assert.ok(shell.includes('shortLabel: "Keys"') && shell.includes('shortLabel: "Primary"'));
   assert.ok(shell.includes('body.style.position = "fixed"') && shell.includes("window.scrollTo(0, scrollY)"));
   assert.ok(css.includes("overscroll-behavior: contain"));
   assert.ok(settings.includes('href={withPreview("/home")}') && settings.includes("Back to Home"));
   assert.ok(admin.includes('role="switch"') && admin.includes("aria-checked={maintenance}"));
   assert.ok(admin.includes("setMaintenance((enabled) => !enabled)"));
-  assert.ok(css.includes("grid-template-columns: repeat(5, minmax(0, 1fr))"));
+  assert.ok(css.includes("grid-template-columns: repeat(6, minmax(0, 1fr))"));
   assert.ok(css.includes("white-space: nowrap") && css.includes("min-height: 44px"));
   assert.ok(css.includes(".home-quick-icon { width: 38px; height: 38px; border-radius: 0; color: #000; background: transparent; }"));
 });
@@ -371,7 +409,7 @@ test("Home landing uses live catalogue/config data and only links to real shelve
   assert.ok(homeSource.includes('activeTab="home"') && homeSource.includes("Moni,"));
   assert.ok(homeSource.includes('"/drive/summary"') && homeSource.includes("summary.featured"));
   assert.ok(homeSource.includes("summary?.sections.papers") && homeSource.includes("summary?.sections.primary"));
-  assert.ok(homeSource.includes("/dashboard?section=primary") && homeSource.includes("/marking-keys"));
+  assert.ok(homeSource.includes("/primary-papers") && homeSource.includes("/marking-keys"));
   assert.ok(apiSource.includes('export const HOME_ROUTE = "/home"') && apiSource.includes("HomeSummary"));
   assert.ok(!homeSource.includes("home-search") && !homeSource.includes("SEARCH_SECTIONS"));
   assert.ok(!homeSource.includes("/drive/papers?"));

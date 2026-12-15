@@ -30,6 +30,9 @@
 /dashboard
   Cache-Control: no-cache
 
+/primary-papers
+  Cache-Control: no-cache
+
 /notes
   Cache-Control: no-cache
 

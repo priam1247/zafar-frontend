@@ -1,41 +1,36 @@
 @import "tailwindcss";
 
 /* ---------------------------------------------------------------------------
-   Study Malawi design tokens (Tailwind CSS v4 theme)
-   Ported from study-malawi/app/globals.css ("Amrata" palette, aquatic hero,
-   flat design: no gradients, no shadows, no icon tiles)
-
-     #013330  ink          — blaqua, primary text + brand-900
-     #0c7570  primary-deep — links, focus rings, brand-700
-     #1cb5b0  primary      — aquatic accent, brand-500
-     #f8fcff  froth        — page canvas
-     #eef5f6  bg-soft      — field / quiet card background
-     #dde8e7  line         — dividers and borders
-     #cfdedd  field-line   — input borders
-     #c49172  amber        — wet sand accent
+   Study Malawi design tokens — PR #64 palette applied consistently
+     #135166  brand-900 — primary buttons and active states
+     #16607a  brand-700 — links and focus rings
+     #1d7390  brand-500 — accents
+     #f4f5f3  canvas    — neutral page background
+     #f7f7f5  field     — inputs and quiet surfaces
+     #e2e2df  line      — dividers and borders
 --------------------------------------------------------------------------- */
 
 @theme {
   --font-sans: var(--font-public-sans), -apple-system, "Segoe UI", system-ui,
     sans-serif;
 
-  --color-brand-900: #013330;
-  --color-brand-700: #0c7570;
-  --color-brand-500: #1cb5b0;
-  --color-canvas: #f8fcff;
-  --color-field: #eef5f6;
-  --color-line: #dde8e7;
+  --color-brand-900: #135166;
+  --color-brand-700: #16607a;
+  --color-brand-500: #1d7390;
+  --color-canvas: #f4f5f3;
+  --color-field: #f7f7f5;
+  --color-line: #e2e2df;
 
-  /* Amrata palette exposed as utilities for the signed-in app screens */
-  --color-ink: #013330;
-  --color-ink-2: #475955;
-  --color-ink-3: #7e8f8c;
-  --color-primary: #1cb5b0;
-  --color-primary-deep: #0c7570;
-  --color-primary-soft: #ddf2f1;
-  --color-primary-line: #b5e2e0;
-  --color-paper: #fdffff;
-  --color-field-line: #cfdedd;
+  /* Shared palette exposed as utilities across auth and signed-in screens */
+  --color-ink: #171717;
+  --color-ink-2: #4b5563;
+  --color-ink-3: #6b7280;
+  --color-primary: #1d7390;
+  --color-primary-deep: #16607a;
+  --color-primary-soft: #e7f0f2;
+  --color-primary-line: #c3d6dc;
+  --color-paper: #ffffff;
+  --color-field-line: #e2e2df;
   --color-amber-text: #8a5a3c;
   --color-amber-soft: #f9efe7;
   --color-danger: #b3261e;
@@ -43,24 +38,24 @@
 }
 
 :root {
-  /* Amrata palette — ported 1:1 from study-malawi/app/globals.css */
-  --bg: #f8fcff; /* froth */
-  --bg-soft: #eef5f6;
-  --paper: #fdffff;
-  --ink: #013330; /* blaqua */
-  --ink-2: #475955;
-  --ink-3: #7e8f8c;
-  --primary: #1cb5b0; /* aquatic */
-  --primary-deep: #0c7570;
-  --primary-soft: #ddf2f1;
-  --primary-line: #b5e2e0;
+  /* PR #64 palette used across every route */
+  --bg: #f4f5f3; /* canvas */
+  --bg-soft: #f7f7f5;
+  --paper: #ffffff;
+  --ink: #171717;
+  --ink-2: #4b5563;
+  --ink-3: #6b7280;
+  --primary: #1d7390; /* brand accent */
+  --primary-deep: #16607a;
+  --primary-soft: #e7f0f2;
+  --primary-line: #c3d6dc;
   --amber: #c49172; /* wet sand */
   --amber-text: #8a5a3c;
   --amber-soft: #f9efe7;
   --red: #b3261e;
   --red-soft: #fae7e4;
-  --line: #dde8e7;
-  --field-line: #cfdedd;
+  --line: #e2e2df;
+  --field-line: #e2e2df;
   --font-display: var(--font-bricolage), "Avenir Next", "Segoe UI",
     system-ui, sans-serif;
   --font-body: var(--font-public-sans), -apple-system, "Segoe UI", system-ui,
@@ -93,7 +88,7 @@
 
   a {
     color: var(--primary-deep);
-    text-decoration-color: rgba(28, 181, 176, 0.45);
+    text-decoration-color: rgba(29, 115, 144, 0.45);
     text-underline-offset: 3px;
     font-weight: 600;
   }
@@ -179,7 +174,7 @@
       letter-spacing: 0.06em;
       white-space: nowrap;
       color: transparent;
-      -webkit-text-stroke: 1.5px rgba(1, 51, 48, 0.16);
+      -webkit-text-stroke: 1.5px rgba(19, 81, 102, 0.16);
       pointer-events: none;
       user-select: none;
     }
@@ -208,7 +203,7 @@
   .hero-scrim {
     position: absolute;
     inset: 0;
-    background: rgba(1, 51, 48, 0.42);
+    background: rgba(19, 81, 102, 0.42);
     pointer-events: none;
   }
 
@@ -231,7 +226,7 @@
     display: inline-flex;
     align-items: center;
     gap: 9px;
-    color: #f8fcff;
+    color: #f4f5f3;
     font-family: var(--font-display);
     font-weight: 700;
     font-size: 17px;
@@ -248,7 +243,7 @@
     margin-left: -12px;
     border: none;
     background: transparent;
-    color: #f8fcff;
+    color: #f4f5f3;
     cursor: pointer;
     -webkit-tap-highlight-color: transparent;
   }
@@ -364,7 +359,7 @@
 
   .btn-primary:not(:disabled):hover {
     background: var(--primary-deep);
-    color: #f8fcff;
+    color: #f4f5f3;
   }
 
   .btn-primary:not(:disabled):active {
@@ -446,7 +441,7 @@
     font-size: 16px; /* keeps iOS from zooming */
     font-family: var(--font-body);
     color: var(--ink);
-    background: #fdffff;
+    background: #ffffff;
     border: 1.5px solid var(--field-line);
     border-radius: 15px;
     transition: border-color 0.18s ease, background 0.18s ease;
@@ -584,7 +579,7 @@
     background: #c49172;
   }
   .strength.s3 span:nth-child(-n + 3) {
-    background: #79d7d4;
+    background: #1d7390;
   }
   .strength.s4 span:nth-child(-n + 4) {
     background: var(--ink);
@@ -700,7 +695,7 @@
     width: 19px;
     height: 19px;
     border-radius: 999px;
-    border: 2.6px solid rgba(1, 51, 48, 0.22);
+    border: 2.6px solid rgba(19, 81, 102, 0.22);
     border-top-color: var(--ink);
     animation: spin 0.7s linear infinite;
   }
@@ -714,7 +709,7 @@
     color: var(--primary-deep);
     cursor: pointer;
     text-decoration: underline;
-    text-decoration-color: rgba(28, 181, 176, 0.45);
+    text-decoration-color: rgba(29, 115, 144, 0.45);
     text-underline-offset: 3px;
   }
 
@@ -748,7 +743,7 @@
     font-size: 19px;
     font-weight: 700;
     color: var(--ink);
-    background: #fdffff;
+    background: #ffffff;
     border: 1.5px solid var(--field-line);
     border-radius: 13px;
     transition: border-color 0.18s ease, background 0.18s ease;
@@ -1076,7 +1071,7 @@
   }
 
   .boot .spinner {
-    border-color: rgba(1, 51, 48, 0.16);
+    border-color: rgba(19, 81, 102, 0.16);
     border-top-color: var(--primary-deep);
   }
 
@@ -1592,7 +1587,7 @@
     font-weight: 600;
     color: var(--primary-deep);
     text-decoration: underline;
-    text-decoration-color: rgba(28, 181, 176, 0.45);
+    text-decoration-color: rgba(29, 115, 144, 0.45);
     text-underline-offset: 3px;
     cursor: pointer;
   }
@@ -2127,7 +2122,7 @@
 
   .tabbar-inner {
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     gap: 2px;
     max-width: 480px;
     margin: 0 auto;
@@ -2299,7 +2294,7 @@
     position: fixed;
     inset: 0;
     z-index: 40;
-    background: rgba(1, 51, 48, 0.45);
+    background: rgba(19, 81, 102, 0.45);
   }
 
   .modal-wrap {
@@ -2463,7 +2458,7 @@
     padding: 10px 16px;
     border-radius: 999px;
     background: var(--ink);
-    color: #f8fcff;
+    color: #f4f5f3;
     font-size: 12.5px;
     font-weight: 600;
     line-height: 1.4;
@@ -2979,21 +2974,28 @@ select.select-clean {
 
   .quota-pill {
     display: inline-flex;
-    flex: 0 0 48px;
-    justify-content: center;
-    width: 48px;
-    height: 40px;
+    flex: 0 1 auto;
+    justify-content: flex-start;
+    width: auto;
+    max-width: 46vw;
+    min-height: 40px;
+    height: auto;
     gap: 5px;
-    padding: 0 6px;
+    padding: 5px 8px;
   }
 
   .quota-pill .quota-text {
-    display: none;
+    display: block;
+    max-width: none;
+    overflow: visible;
+    font-size: 10px;
+    line-height: 1.2;
+    text-overflow: clip;
+    white-space: normal;
   }
 
   .quota-pill .quota-count {
-    display: inline;
-    font-variant-numeric: tabular-nums;
+    display: none;
   }
 
   .dash-search input {
