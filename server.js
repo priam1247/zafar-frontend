@@ -41,6 +41,7 @@ const REDIRECTS = new Map([
   ["/home.html", "/home"],
   ["/books.html", "/books"],
   ["/dashboard.html", "/dashboard"],
+  ["/primary-papers.html", "/primary-papers"],
   ["/papers", "/dashboard"],
   ["/papers/", "/dashboard"],
   ["/notes.html", "/notes"],

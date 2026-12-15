@@ -9,6 +9,7 @@ import {
   BookOpen,
   CircleHelp,
   FileText,
+  GraduationCap,
   House,
   KeyRound,
   LogOut,
@@ -51,6 +52,7 @@ export type NavTabId =
   | "home"
   | "books"
   | "papers"
+  | "primary-papers"
   | "notes"
   | "marking-keys"
   | "settings"
@@ -90,11 +92,18 @@ const SHELF_LINKS: Array<{
     href: "/dashboard",
     Icon: FileText,
   },
+  {
+    id: "primary-papers",
+    label: "Primary Papers",
+    shortLabel: "Primary",
+    href: "/primary-papers",
+    Icon: GraduationCap,
+  },
   { id: "notes", label: "Notes", shortLabel: "Notes", href: "/notes", Icon: NotebookPen },
   {
     id: "marking-keys",
     label: "Marking Keys",
-    shortLabel: "Marking Keys",
+    shortLabel: "Keys",
     href: "/marking-keys",
     Icon: KeyRound,
   },
@@ -297,8 +306,8 @@ export function AppShell({
   );
   const quotaLabel = quotaBadge
     ? quotaBadge.left === 0
-      ? `No ${quotaNoun(quotaBadge.section, 0)} left today`
-      : `${quotaBadge.left} ${quotaNoun(quotaBadge.section, quotaBadge.left)} left today`
+      ? `No ${quotaNoun(quotaBadge.section, 0)} remaining today`
+      : `${quotaBadge.left} ${quotaNoun(quotaBadge.section, quotaBadge.left)} remaining today`
     : undefined;
 
   return (
@@ -462,11 +471,12 @@ export function AppShell({
       {/* Mobile bottom tab bar (home + four library shelves) */}
       <nav aria-label="Primary navigation" className="tabbar">
         <div className="tabbar-inner">
-          {SHELF_LINKS.map(({ id, shortLabel, href, Icon }) => (
+          {SHELF_LINKS.map(({ id, label, shortLabel, href, Icon }) => (
             <Link
               key={id}
               href={withQuery(href)}
               aria-current={activeTab === id ? "page" : undefined}
+              aria-label={label}
               className={`tabbar-link tabbar-link-${id}`}
             >
               <Icon size={19} strokeWidth={1.9} aria-hidden="true" />

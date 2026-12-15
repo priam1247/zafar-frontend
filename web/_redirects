@@ -8,6 +8,7 @@
 /home.html          /home           301
 /books.html         /books          301
 /dashboard.html     /dashboard      301
+/primary-papers.html /primary-papers 301
 /papers             /dashboard      301
 /papers/            /dashboard      301
 /notes.html         /notes          301

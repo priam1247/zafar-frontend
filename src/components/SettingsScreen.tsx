@@ -29,6 +29,19 @@ import {
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { cn, formatWhen } from "@/lib/utils";
 
+function quotaResourceLabel(section: QuotaSection, count: number): string {
+  switch (section) {
+    case "books":
+      return count === 1 ? "book" : "books";
+    case "papers":
+      return count === 1 ? "paper" : "papers";
+    case "notes":
+      return count === 1 ? "note" : "notes";
+    case "marking-keys":
+      return count === 1 ? "marking key" : "marking keys";
+  }
+}
+
 const BUCKET_META: Array<{
   key: QuotaSection;
   label: string;
@@ -377,7 +390,9 @@ export function SettingsScreen() {
                                 : "primary",
                           )}
                         >
-                          {known ? `${b.left} of ${b.limit} left` : "—"}
+                          {known
+                            ? `${b.left} ${quotaResourceLabel(key, b.left as number)} remaining`
+                            : "—"}
                         </span>
                       </div>
                       {known && (

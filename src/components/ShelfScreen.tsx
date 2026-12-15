@@ -36,7 +36,7 @@ import {
 
 const PAGE_SIZE = 200;
 
-export type ShelfVariant = "books" | "papers" | "notes" | "marking_keys";
+export type ShelfVariant = "books" | "papers" | "primary" | "notes" | "marking_keys";
 
 type SortKey = "name-asc" | "name-desc" | "size-desc" | "size-asc";
 
@@ -66,23 +66,26 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
   const { showToast } = useToast();
   const withPreview = usePreviewHref();
 
-  // Past Papers shelf toggles between Secondary (`papers`: MSCE/JCE) and Primary (`primary`: PSLC)
-  const [paperLevel, setPaperLevel] = useState<"papers" | "primary">("papers");
-
   const activeSection: ShelfSection =
     variant === "papers"
-      ? paperLevel
-      : variant === "books"
-        ? "books"
-        : variant === "notes"
-          ? "notes"
-          : "marking-keys";
+      ? "papers"
+      : variant === "primary"
+        ? "primary"
+        : variant === "books"
+          ? "books"
+          : variant === "notes"
+            ? "notes"
+            : "marking-keys";
 
   const quotaSection: QuotaSection =
     activeSection === "primary" ? "papers" : activeSection;
 
   const navTab: NavTabId =
-    variant === "marking_keys" ? "marking-keys" : variant;
+    variant === "marking_keys"
+      ? "marking-keys"
+      : variant === "primary"
+        ? "primary-papers"
+        : variant;
 
   const meta = useMemo(() => {
     switch (variant) {
@@ -98,16 +101,18 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       case "papers":
         return {
           title: "Past Papers",
-          subtitle:
-            paperLevel === "primary"
-              ? "Primary school PSLC past papers & textbooks — shared daily papers allowance."
-              : "MSCE & JCE MANEB and mock past examination papers — free every day.",
-          searchPlaceholder:
-            paperLevel === "primary"
-              ? "Search PSLC papers by subject or year…"
-              : "Search MSCE/JCE by subject or year…",
+          subtitle: "MSCE & JCE MANEB and mock past examination papers — free every day.",
+          searchPlaceholder: "Search MSCE/JCE by subject or year…",
           emptyNoun: "past papers",
-          filterHeading: paperLevel === "primary" ? "Primary folder" : "Exam series",
+          filterHeading: "Exam series",
+        };
+      case "primary":
+        return {
+          title: "Primary Papers",
+          subtitle: "Primary school PSLC past papers & textbooks — shared daily papers allowance.",
+          searchPlaceholder: "Search PSLC papers by subject or year…",
+          emptyNoun: "primary papers",
+          filterHeading: "Primary folder",
         };
       case "notes":
         return {
@@ -128,7 +133,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
           filterHeading: "Exam series",
         };
     }
-  }, [variant, paperLevel]);
+  }, [variant]);
 
   const [categories, setCategories] = useState<string[]>([]);
   const [selectedCategory, setSelectedCategory] = useState<string>("");
@@ -164,14 +169,20 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
     [],
   );
 
-  // Sync URL `?section=primary`, `?category=...`, `?q=...`, plus `/` shortcut
+  // Keep legacy Primary Papers links working while moving the shelf to its own page.
+  // Sync shelf filters from `?category=...` and `?q=...` on the standalone routes.
   useEffect(() => {
     const params = new URLSearchParams(window.location.search);
     if (
       variant === "papers" &&
       (params.get("section") === "primary" || params.get("level") === "primary")
     ) {
-      setPaperLevel("primary");
+      const destination = new URL(window.location.href);
+      destination.pathname = "/primary-papers";
+      destination.searchParams.delete("section");
+      destination.searchParams.delete("level");
+      window.location.replace(destination.toString());
+      return;
     }
     const cat = params.get("category");
     if (cat) setSelectedCategory(cat);
@@ -358,19 +369,14 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
   useEffect(() => {
     if (!urlInitialized) return;
     const params = new URLSearchParams(window.location.search);
-    params.delete("section");
-    params.delete("level");
     params.delete("category");
     params.delete("q");
-    if (variant === "papers" && paperLevel === "primary") {
-      params.set("section", "primary");
-    }
     if (selectedCategory) params.set("category", selectedCategory);
     if (debouncedQuery) params.set("q", debouncedQuery);
     const query = params.toString();
     const nextUrl = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
     window.history.replaceState(window.history.state, "", nextUrl);
-  }, [urlInitialized, variant, paperLevel, selectedCategory, debouncedQuery]);
+  }, [urlInitialized, selectedCategory, debouncedQuery]);
 
   // Compute spare allowances in other shelves when this shelf hits 0
   const spareSummary = useMemo(() => {
@@ -503,14 +509,6 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
     }
   }
 
-  function selectPaperLevel(level: "papers" | "primary") {
-    if (paperLevel === level) return;
-    setPaperLevel(level);
-    setSelectedCategory("");
-    setSearchInput("");
-    setDebouncedQuery("");
-  }
-
   return (
     <AppShell
       activeTab={navTab}
@@ -531,42 +529,6 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
             {spareSummary ||
               "Your allowance resets automatically at 02:00 Malawi time (00:00 UTC)."}
           </p>
-        </div>
-      )}
-
-      {/* Secondary vs Primary Segmented Switch (Past Papers shelf only) */}
-      {variant === "papers" && (
-        <div
-          role="group"
-          aria-label="Choose education level"
-          className="mb-4 grid grid-cols-2 gap-1.5 rounded-full border border-line bg-field p-1 sm:max-w-[380px]"
-        >
-          <button
-            type="button"
-            aria-pressed={paperLevel === "papers"}
-            onClick={() => selectPaperLevel("papers")}
-            className={cn(
-              "rounded-full py-2 text-xs font-semibold transition",
-              paperLevel === "papers"
-                ? "bg-linear-to-r from-brand-900 to-brand-500 text-white shadow-sm"
-                : "text-neutral-600 hover:text-neutral-900",
-            )}
-          >
-            Secondary (MSCE &amp; JCE)
-          </button>
-          <button
-            type="button"
-            aria-pressed={paperLevel === "primary"}
-            onClick={() => selectPaperLevel("primary")}
-            className={cn(
-              "rounded-full py-2 text-xs font-semibold transition",
-              paperLevel === "primary"
-                ? "bg-linear-to-r from-brand-900 to-brand-500 text-white shadow-sm"
-                : "text-neutral-600 hover:text-neutral-900",
-            )}
-          >
-            Primary (PSLC)
-          </button>
         </div>
       )}
 
