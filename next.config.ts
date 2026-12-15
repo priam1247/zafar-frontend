@@ -5,7 +5,10 @@ const nextConfig: NextConfig = {
   // whose dashboard asset directory is `web`) serves the new Next.js build
   // directly with zero Node runtime and zero dashboard reconfiguration!
   output: "export",
-  distDir: "web",
+  // Keep `next dev`'s HMR/type artifacts out of the production static export.
+  distDir: process.env.NODE_ENV === "development" ? ".next" : "web",
+  // Permit the local and Arena proxy origins used for the development preview.
+  allowedDevOrigins: ["localhost", "127.0.0.1", "[::1]", "*.e2b.app"],
   images: {
     unoptimized: true,
   },

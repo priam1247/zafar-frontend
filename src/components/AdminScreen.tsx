@@ -188,6 +188,8 @@ export function AdminScreen() {
   const [activeTab, setActiveTab] = useState<AdminTab>("overview");
   const panelLoadSeqRef = useRef(0);
   const activeAdminTabRef = useRef<HTMLButtonElement | null>(null);
+  const adminTabsRef = useRef<HTMLDivElement | null>(null);
+  const [showAdminTabsFade, setShowAdminTabsFade] = useState(false);
 
   // Panel states
   const [overview, setOverview] = useState<OverviewData | null>(null);
@@ -391,6 +393,41 @@ export function AdminScreen() {
       behavior: "smooth",
     });
   }, [activeTab, gateState]);
+
+  useEffect(() => {
+    const tabs = adminTabsRef.current;
+    if (gateState !== "ready" || !tabs) {
+      setShowAdminTabsFade(false);
+      return;
+    }
+
+    const measureOverflow = () => {
+      const hasMoreTabs =
+        tabs.scrollWidth > tabs.clientWidth + 1 &&
+        tabs.scrollLeft + tabs.clientWidth < tabs.scrollWidth - 2;
+      setShowAdminTabsFade((current) =>
+        current === hasMoreTabs ? current : hasMoreTabs,
+      );
+    };
+
+    measureOverflow();
+    tabs.addEventListener("scroll", measureOverflow, { passive: true });
+    const resizeObserver =
+      typeof ResizeObserver !== "undefined"
+        ? new ResizeObserver(measureOverflow)
+        : null;
+    resizeObserver?.observe(tabs);
+    for (const child of Array.from(tabs.children)) {
+      resizeObserver?.observe(child);
+    }
+    window.addEventListener("resize", measureOverflow);
+
+    return () => {
+      tabs.removeEventListener("scroll", measureOverflow);
+      resizeObserver?.disconnect();
+      window.removeEventListener("resize", measureOverflow);
+    };
+  }, [allowedTabs.length, gateState]);
 
   async function executeConfirmedAction() {
     if (!confirmAction || confirmBusy) return;
@@ -618,26 +655,31 @@ export function AdminScreen() {
       {gateState === "ready" && (
         <>
           <div
-            role="tablist"
-            aria-label="Admin sections"
-            className="dash-tabs scroll admin-tabs"
+            className={`admin-tabs-wrap${showAdminTabsFade ? " has-more-tabs" : ""}`}
           >
-            {allowedTabs.map((t) => {
-              const active = activeTab === t.id;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  role="tab"
-                  aria-selected={active}
-                  ref={active ? activeAdminTabRef : null}
-                  onClick={() => setActiveTab(t.id)}
-                  className={active ? "on" : ""}
-                >
-                  {t.label}
-                </button>
-              );
-            })}
+            <div
+              ref={adminTabsRef}
+              role="tablist"
+              aria-label="Admin sections"
+              className="dash-tabs scroll admin-tabs"
+            >
+              {allowedTabs.map((t) => {
+                const active = activeTab === t.id;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    ref={active ? activeAdminTabRef : null}
+                    onClick={() => setActiveTab(t.id)}
+                    className={active ? "on" : ""}
+                  >
+                    {t.label}
+                  </button>
+                );
+              })}
+            </div>
           </div>
 
           {/* 1. OVERVIEW */}

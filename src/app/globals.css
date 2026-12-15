@@ -1179,6 +1179,23 @@
     -webkit-overflow-scrolling: touch;
   }
 
+  .admin-tabs-wrap {
+    position: relative;
+    min-width: 0;
+  }
+
+  .admin-tabs-wrap.has-more-tabs::after {
+    position: absolute;
+    top: 0;
+    right: 0;
+    bottom: 18px;
+    z-index: 1;
+    width: 28px;
+    background: linear-gradient(90deg, transparent, var(--bg));
+    content: "";
+    pointer-events: none;
+  }
+
   .dash-tabs.scroll button {
     flex: 0 0 auto;
     min-width: max-content;
@@ -3129,7 +3146,7 @@ select.select-clean {
   }
 }
 
-/* Keep the auth hero visible while the form scrolls inside its own sheet. */
+/* Keep the auth photo fully visible above the independently scrolling form sheet. */
 .auth-viewport {
   display: flex;
   flex: 1 1 auto;
@@ -3193,7 +3210,7 @@ select.select-clean {
 .auth-viewport > .panel {
   flex: 1 1 auto;
   min-height: 0;
-  margin-top: -24px;
+  margin-top: 0;
   overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior-y: contain;
