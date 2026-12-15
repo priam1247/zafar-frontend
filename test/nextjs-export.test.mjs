@@ -350,16 +350,16 @@ test("Mobile viewport and functional audit regressions are guarded", () => {
   assert.ok(admin.includes("ref={active ? activeAdminTabRef : null}"));
 });
 
-test("Mobile sign-in is compact enough to show both auth actions without a long scroll", () => {
+test("Auth forms keep the PR #64 hero visible and scroll long forms inside the sheet", () => {
   const authSource = fs.readFileSync(path.join(SRC, "components/AuthScreen.tsx"), "utf8");
   const heroSource = fs.readFileSync(path.join(SRC, "components/HeroHeader.tsx"), "utf8");
   const css = fs.readFileSync(path.join(SRC, "app/globals.css"), "utf8");
-  assert.ok(authSource.includes('compact={isLogin}') && authSource.includes("auth-login-panel"));
-  assert.ok(heroSource.includes('"hero hero-login"'));
-  assert.ok(css.includes("@media (max-width: 600px)"));
-  assert.ok(css.includes("height: clamp(140px, 22dvh, 180px)"));
-  assert.ok(css.includes(".panel.auth-login-panel") && css.includes(".auth-login-panel .panel-foot"));
-  assert.ok(css.includes(".auth-login-panel .btn-primary") && css.includes("min-height: 50px"));
+  assert.ok(authSource.includes('className="auth-viewport"') && authSource.includes("auth-signup-panel"));
+  assert.ok(authSource.includes('title={isLogin ? "Login" : "Sign Up"}'));
+  assert.ok(authSource.includes("priority") && heroSource.includes('priority ? "eager"') && heroSource.includes('priority ? "high"'));
+  assert.ok(css.includes(".auth-viewport > .panel") && css.includes("overflow-y: auto"));
+  assert.ok(css.includes("min-height: 0") && css.includes("height: clamp(260px, 42dvh, 380px)"));
+  assert.ok(css.includes("@media (max-height: 700px)") && css.includes(".auth-signup-panel .small-note"));
 });
 
 test("Home landing uses live catalogue/config data and only links to real shelves", () => {

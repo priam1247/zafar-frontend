@@ -5,30 +5,32 @@ import { Logo } from "./Logo";
 /**
  * Hero photo header shared by the auth screens — 1:1 with
  * `study-malawi/app/sign-in` and `sign-up`: flat library photo, a solid
- * blaqua scrim (no gradient), and a plain top bar of white marks over the
- * photo (back arrow + "Study Malawi" wordmark). The page title lives in the
- * panel below as `.h2`.
+ * blaqua scrim and a plain top bar of white marks over the photo. Auth pages
+ * may also place their title over the lower edge of the image.
  */
 export function HeroHeader({
   short = false,
-  compact = false,
+  priority = false,
   showBrand = true,
   backHref,
   backLabel = "Back",
+  title,
 }: {
   short?: boolean;
-  compact?: boolean;
+  priority?: boolean;
   showBrand?: boolean;
   backHref?: string;
   backLabel?: string;
+  title?: string;
 }) {
   return (
-    <header className={short ? "hero hero-short" : compact ? "hero hero-login" : "hero"}>
+    <header className={short ? "hero hero-short" : "hero"}>
       {/* eslint-disable-next-line @next/next/no-img-element */}
       <img
         src="/hero.webp"
         alt="Students choosing books from library shelves"
-        loading="lazy"
+        loading={priority ? "eager" : "lazy"}
+        fetchPriority={priority ? "high" : undefined}
         decoding="async"
       />
       <div className="hero-scrim" />
@@ -45,6 +47,12 @@ export function HeroHeader({
           </span>
         )}
       </div>
+      {title && (
+        <div className="hero-copy">
+          <p className="hero-kicker">STUDYMW</p>
+          <h1 className="hero-title">{title}</h1>
+        </div>
+      )}
     </header>
   );
 }
