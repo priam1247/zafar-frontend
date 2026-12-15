@@ -20,6 +20,7 @@ const REQUIRED_HTML = [
   "signup.html",
   "verify.html",
   "forgot-password.html",
+  "home.html",
   "books.html",
   "dashboard.html",
   "notes.html",

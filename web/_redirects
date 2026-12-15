@@ -5,6 +5,7 @@
 /register/          /signup         301
 /register.html      /signup         301
 /verify.html        /verify         301
+/home.html          /home           301
 /books.html         /books          301
 /dashboard.html     /dashboard      301
 /papers             /dashboard      301
