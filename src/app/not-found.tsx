@@ -15,7 +15,7 @@ export default function NotFoundPage() {
             marking keys, books, and notes.
           </p>
           <div className="btn-row" style={{ width: "100%" }}>
-            <Link href="/books" className="btn btn-primary">
+            <Link href="/home" className="btn btn-primary">
               Open Library
             </Link>
             <Link href="/login" className="btn btn-outline">

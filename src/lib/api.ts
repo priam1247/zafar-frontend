@@ -29,7 +29,7 @@ export const GOOGLE_CLIENT_ID =
 export const SUPPORT_WHATSAPP =
   process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP ?? "";
 
-export const HOME_ROUTE = "/books";
+export const HOME_ROUTE = "/home";
 
 export type QuotaSection = "papers" | "books" | "notes" | "marking-keys";
 export type ShelfSection = QuotaSection | "primary";

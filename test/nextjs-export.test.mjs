@@ -85,6 +85,7 @@ test("Next.js static export generates all routes and Cloudflare files in web/", 
     "signup.html",
     "verify.html",
     "forgot-password.html",
+    "home.html",
     "books.html",
     "dashboard.html",
     "notes.html",
@@ -229,6 +230,7 @@ test("Cloudflare _headers, _redirects, and theme colors are valid and unified", 
   for (const rule of [
     "/login.html",
     "/register.html",
+    "/home.html",
     "/books.html",
     "/dashboard.html",
     "/notes.html",
@@ -248,6 +250,7 @@ test("Cloudflare _headers, _redirects, and theme colors are valid and unified", 
   );
   const loginHtml = fs.readFileSync(path.join(WEB, "login.html"), "utf8");
   assert.equal(manifest.theme_color, "#013330");
+  assert.equal(manifest.start_url, "/home");
   assert.ok(
     loginHtml.includes('name="theme-color" content="#013330"'),
     "HTML meta theme-color matches manifest theme_color (#013330)",
@@ -275,6 +278,13 @@ test("Static preview server serves /, clean paths, and 301-redirects legacy .htm
     "/signup?email=test%40gmail.com",
   );
 
+  const homeRes = await fetch(`${baseUrl}/home`, { redirect: "manual" });
+  assert.equal(homeRes.status, 200);
+
+  const legacyHomeRes = await fetch(`${baseUrl}/home.html`, { redirect: "manual" });
+  assert.equal(legacyHomeRes.status, 301);
+  assert.equal(legacyHomeRes.headers.get("location"), "/home");
+
   const papersRes = await fetch(`${baseUrl}/dashboard`, { redirect: "manual" });
   assert.equal(papersRes.status, 200);
 
@@ -282,6 +292,20 @@ test("Static preview server serves /, clean paths, and 301-redirects legacy .htm
     redirect: "manual",
   });
   assert.equal(missingRes.status, 404);
+});
+
+test("Home landing uses live catalogue/config data and only links to real shelves", () => {
+  const homeSource = fs.readFileSync(
+    path.join(SRC, "components/HomeScreen.tsx"),
+    "utf8",
+  );
+  const apiSource = fs.readFileSync(path.join(SRC, "lib/api.ts"), "utf8");
+  assert.ok(homeSource.includes('activeTab="home"') && homeSource.includes("Moni,"));
+  assert.ok(homeSource.includes("fetchSiteConfig()") && homeSource.includes("config?.featured"));
+  assert.ok(homeSource.includes("/drive/papers?") && homeSource.includes("authGetMeta"));
+  assert.ok(homeSource.includes("/dashboard?section=primary") && homeSource.includes("/marking-keys"));
+  assert.ok(apiSource.includes('export const HOME_ROUTE = "/home"'));
+  assert.ok(!homeSource.includes("subject count") && !homeSource.includes("thumb"));
 });
 
 test("Koyeb contract & audit quality safeguards hold in source", () => {

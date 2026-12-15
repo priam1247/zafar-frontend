@@ -3,7 +3,7 @@
   "short_name": "Study Malawi",
   "description": "Books, revision notes, marking keys and past papers for Primary and Secondary school students in Malawi — free for everyone.",
   "id": "/",
-  "start_url": "/books",
+  "start_url": "/home",
   "scope": "/",
   "display": "standalone",
   "orientation": "portrait",
@@ -66,6 +66,11 @@
     }
   ],
   "shortcuts": [
+    {
+      "name": "Home",
+      "short_name": "Home",
+      "url": "/home"
+    },
     {
       "name": "Books",
       "short_name": "Books",

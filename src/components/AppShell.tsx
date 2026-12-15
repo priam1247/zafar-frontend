@@ -9,6 +9,7 @@ import {
   BookOpen,
   CircleHelp,
   FileText,
+  House,
   KeyRound,
   LogOut,
   Menu,
@@ -42,6 +43,7 @@ let cachedIsAdminMem = false;
 let profileSyncedForToken: string | null = null;
 
 export type NavTabId =
+  | "home"
   | "books"
   | "papers"
   | "notes"
@@ -74,6 +76,7 @@ const SHELF_LINKS: Array<{
   href: string;
   Icon: LucideIcon;
 }> = [
+  { id: "home", label: "Home", shortLabel: "Home", href: "/home", Icon: House },
   { id: "books", label: "Books", shortLabel: "Books", href: "/books", Icon: BookOpen },
   {
     id: "papers",
@@ -261,7 +264,7 @@ export function AppShell({
     <div className="dash" data-active-tab={activeTab}>
       {/* Desktop sidebar navigation */}
       <aside className="dash-rail" aria-label="Study Malawi navigation">
-        <Link href={withQuery("/books")} className="brand">
+        <Link href={withQuery("/home")} className="brand">
           <Logo size={22} />
           Study Malawi
         </Link>
@@ -342,7 +345,7 @@ export function AppShell({
             >
               <Menu size={21} strokeWidth={1.9} aria-hidden="true" />
             </button>
-            <Link href={withQuery("/books")} className="brand desk-only">
+            <Link href={withQuery("/home")} className="brand desk-only">
               <Logo size={22} />
               Study Malawi
             </Link>
@@ -416,8 +419,8 @@ export function AppShell({
         </main>
       </div>
 
-      {/* Mobile bottom tab bar (4 library shelves) */}
-      <nav aria-label="Primary shelves" className="tabbar">
+      {/* Mobile bottom tab bar (home + four library shelves) */}
+      <nav aria-label="Primary navigation" className="tabbar">
         <div className="tabbar-inner">
           {SHELF_LINKS.map(({ id, shortLabel, href, Icon }) => (
             <Link

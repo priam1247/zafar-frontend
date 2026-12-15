@@ -32,7 +32,7 @@ jobs:
                 .replace(/"b":"[^"]+"/g, "\"b\":\"BUILD_ID\"");
             const routes = [
               "index.html","404.html","login.html","signup.html","verify.html",
-              "forgot-password.html","books.html","dashboard.html","notes.html",
+              "forgot-password.html","home.html","books.html","dashboard.html","notes.html",
               "marking-keys.html","settings.html","help.html","admin.html"
             ];
             fs.mkdirSync("/tmp/committed-web", { recursive: true });

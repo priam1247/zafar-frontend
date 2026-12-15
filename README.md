@@ -52,6 +52,7 @@
 ├── src/
 │   ├── app/                  # Next.js 16 App Router pages & layouts
 │   │   ├── (auth)/           # /, /login, /signup, /verify, /forgot-password
+│   │   ├── home/             # Signed-in landing dashboard (/home)
 │   │   ├── books/            # Textbooks shelf (/books)
 │   │   ├── dashboard/        # Past Papers shelf (/dashboard — Secondary & Primary)
 │   │   ├── notes/            # Summary notes shelf (/notes)
