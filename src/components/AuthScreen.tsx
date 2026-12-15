@@ -35,6 +35,7 @@ import {
   utf8ByteLength,
 } from "@/lib/api";
 import { setPendingAuth } from "@/lib/pending-auth";
+import { preservePreviewParams, usePreviewHref } from "@/lib/navigation";
 
 export type AuthMode = "login" | "signup";
 
@@ -91,6 +92,7 @@ const GMAIL_RE = /@(?:gmail|googlemail)\.com$/i;
  */
 export function AuthScreen({ mode }: { mode: AuthMode }) {
   const router = useRouter();
+  const withPreview = usePreviewHref();
   const { showToast } = useToast();
 
   const isLogin = mode === "login";
@@ -109,6 +111,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
   const [banner, setBanner] = useState<Banner | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [googlePending, setGooglePending] = useState(false);
+  const [googleReady, setGoogleReady] = useState(false);
   const [legalDoc, setLegalDoc] = useState<LegalDocKind>(null);
 
   const usernameRef = useRef<HTMLInputElement>(null);
@@ -131,12 +134,11 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
     }
 
     if (
-      isLogin &&
       getToken() &&
       !params.get("switch") &&
       !params.get("verified")
     ) {
-      router.replace(HOME_ROUTE);
+      router.replace(preservePreviewParams(HOME_ROUTE, window.location.search));
     }
   }, [isLogin, router]);
 
@@ -147,14 +149,18 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
     };
   });
 
-  // Load Google Identity Services SDK and mount an invisible clickable button
-  // directly over the styled "Continue with Google" button so the blueprint
-  // look is preserved AND one tap opens Google's real ID-token popup.
-  // Skipped on preview/localhost origins unless explicitly requested.
+  // Mount Google's real, visible and keyboard-accessible sign-in button.
+  // Restricted preview origins use the styled fallback button instead.
   useEffect(() => {
+    let active = true;
+    let resizeObserver: ResizeObserver | null = null;
+    let resizeHandler: (() => void) | null = null;
+    setGoogleReady(false);
+
     if (!googleClientEnabled(GOOGLE_CLIENT_ID)) return;
     const host = window.location.hostname;
     const isUnauthorisedPreviewOrigin =
+      host === "localhost" ||
       host.endsWith(".e2b.app") ||
       host === "127.0.0.1" ||
       host === "[::1]" ||
@@ -164,7 +170,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
     function initGis() {
       const api = window.google?.accounts?.id;
       const slot = googleOverlayRef.current;
-      if (!api || !slot) return;
+      if (!active || !api || !slot) return;
       try {
         api.initialize({
           client_id: GOOGLE_CLIENT_ID.trim(),
@@ -177,43 +183,67 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
             }
           },
         });
-        const width = Math.max(
-          240,
-          Math.min(380, Math.round(slot.clientWidth || 340)),
-        );
-        slot.innerHTML = "";
-        api.renderButton(slot, {
-          type: "standard",
-          theme: "outline",
-          size: "large",
-          shape: "pill",
-          text: "continue_with",
-          width: String(width),
-        });
+
+        let lastWidth = 0;
+        const renderButton = () => {
+          if (!active || !googleOverlayRef.current) return;
+          const target = googleOverlayRef.current;
+          const availableWidth = target.parentElement?.clientWidth || target.clientWidth || 340;
+          const width = Math.max(240, Math.min(380, Math.round(availableWidth)));
+          if (width === lastWidth) return;
+          lastWidth = width;
+          target.replaceChildren();
+          api.renderButton(target, {
+            type: "standard",
+            theme: "outline",
+            size: "large",
+            shape: "pill",
+            text: "continue_with",
+            width: String(width),
+          });
+          setGoogleReady(true);
+        };
+
+        renderButton();
+        if (typeof ResizeObserver !== "undefined") {
+          resizeObserver = new ResizeObserver(renderButton);
+          resizeObserver.observe(slot);
+        } else {
+          resizeHandler = renderButton;
+          window.addEventListener("resize", resizeHandler);
+        }
       } catch {
-        // Ignore GIS init errors on restricted browsers
+        // Keep the accessible fallback button on restricted browsers.
       }
     }
 
     if (window.google?.accounts?.id) {
       initGis();
-      return;
+    } else {
+      const existing = document.querySelector<HTMLScriptElement>(
+        'script[src="https://accounts.google.com/gsi/client"]',
+      );
+      if (existing) {
+        existing.addEventListener("load", initGis);
+      } else {
+        const script = document.createElement("script");
+        script.src = "https://accounts.google.com/gsi/client";
+        script.async = true;
+        script.defer = true;
+        script.onload = initGis;
+        document.head.appendChild(script);
+      }
     }
 
-    const existing = document.querySelector<HTMLScriptElement>(
-      'script[src="https://accounts.google.com/gsi/client"]',
-    );
-    if (existing) {
-      existing.addEventListener("load", initGis);
-      return () => existing.removeEventListener("load", initGis);
-    }
-
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-    script.defer = true;
-    script.onload = initGis;
-    document.head.appendChild(script);
+    return () => {
+      active = false;
+      resizeObserver?.disconnect();
+      if (resizeHandler) window.removeEventListener("resize", resizeHandler);
+      const existing = document.querySelector<HTMLScriptElement>(
+        'script[src="https://accounts.google.com/gsi/client"]',
+      );
+      existing?.removeEventListener("load", initGis);
+    };
   }, [mode]);
 
   function clearFieldError(field: keyof AuthErrors) {
@@ -263,7 +293,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
       });
       void fetchCurrentUserProfile();
       showToast("Signed in with Google");
-      router.replace(HOME_ROUTE);
+      router.replace(withPreview(HOME_ROUTE));
     } catch (err) {
       setGooglePending(false);
       const code = err instanceof ApiError ? err.code || "" : "";
@@ -340,6 +370,25 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
         "Google sign-in could not load. Check your connection or sign in with email.",
       );
     }
+  }
+
+  async function resendThenOpenVerification(
+    address: string,
+    successMessage: string,
+  ) {
+    setSubmitting(true);
+    let resendFailed = false;
+    try {
+      await postJSON("/auth/resend", { email: address });
+      showToast(successMessage);
+    } catch (err) {
+      resendFailed = true;
+      showToast(`Could not send a fresh code: ${friendlyAuthError(err)}`);
+    }
+    const query = new URLSearchParams({ email: address });
+    if (resendFailed) query.set("resendFailed", "1");
+    router.push(withPreview(`/verify?${query.toString()}`));
+    setSubmitting(false);
   }
 
   async function handleSubmit(e: React.FormEvent) {
@@ -434,7 +483,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
         });
         void fetchCurrentUserProfile();
         showToast("Welcome back!");
-        router.replace(HOME_ROUTE);
+        router.replace(withPreview(HOME_ROUTE));
       } catch (err) {
         setSubmitting(false);
         const code = err instanceof ApiError ? err.code || "" : "";
@@ -447,9 +496,10 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
         if (unverified) {
           // Fixable in-app: send a fresh code and go straight to verification.
           setPendingAuth({ email: trimmedEmail });
-          postJSON("/auth/resend", { email: trimmedEmail }).catch(() => {});
-          showToast("Verify your email — we sent a fresh 6-digit code.");
-          router.push("/verify");
+          await resendThenOpenVerification(
+            trimmedEmail,
+            "Verify your email — a fresh 6-digit code was sent.",
+          );
           return;
         }
 
@@ -485,21 +535,22 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
         setSubmitting(false);
         setPendingAuth({ email: trimmedEmail, username: trimmedUsername });
         showToast("Code sent — check your email inbox!");
-        router.push("/verify");
+        router.push(withPreview(`/verify?email=${encodeURIComponent(trimmedEmail)}`));
       } catch (err) {
         setSubmitting(false);
         if (err instanceof ApiError && err.status === 409) {
           if (err.code === "unverified") {
             setPendingAuth({ email: trimmedEmail, username: trimmedUsername });
-            postJSON("/auth/resend", { email: trimmedEmail }).catch(() => {});
-            showToast("Account awaits verification — new code sent!");
-            router.push("/verify");
+            await resendThenOpenVerification(
+              trimmedEmail,
+              "Account awaits verification — a new code was sent.",
+            );
             return;
           }
           // `verified` (or a register race on an existing verified account):
           // already has an account → go sign in instead of showing an error.
           showToast("That email already has an account — sign in below.");
-          router.push(`/login?email=${encodeURIComponent(trimmedEmail)}`);
+          router.push(withPreview(`/login?email=${encodeURIComponent(trimmedEmail)}`));
           return;
         }
         setBanner({ text: friendlyAuthError(err), tone: "error" });
@@ -545,18 +596,36 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
 
         {!pendingMfa && (
           <>
-            <div className="google-wrap">
-              <button
-                type="button"
-                disabled={googlePending}
-                onClick={handleFallbackGoogleClick}
-                className="btn btn-outline"
-              >
-                <GoogleIcon />
-                {googlePending ? "Signing in…" : "Continue with Google"}
-              </button>
-              {/* Transparent GIS button over the styled control: one tap opens Google's real popup */}
-              <div ref={googleOverlayRef} aria-hidden="true" className="google-slot" />
+            <div
+              className="google-wrap"
+              data-google-ready={googleReady ? "true" : undefined}
+              data-google-pending={googlePending ? "true" : undefined}
+              aria-busy={googlePending}
+            >
+              {!googleReady && (
+                <button
+                  type="button"
+                  disabled={googlePending}
+                  onClick={handleFallbackGoogleClick}
+                  className="btn btn-outline google-fallback"
+                >
+                  <GoogleIcon />
+                  {googlePending ? "Signing in…" : "Continue with Google"}
+                </button>
+              )}
+              <div
+                ref={googleOverlayRef}
+                className="google-slot"
+                role="group"
+                aria-label="Continue with Google"
+                aria-busy={googlePending}
+                inert={googlePending}
+              />
+              {googlePending && (
+                <span className="sr-only" role="status">
+                  Signing in with Google…
+                </span>
+              )}
             </div>
 
             <div className="divider">or use email</div>
@@ -616,7 +685,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
             }}
             autoComplete={isLogin ? "current-password" : "new-password"}
             placeholder={isLogin ? "Your password" : "At least 8 characters"}
-            enterKeyHint="next"
+            enterKeyHint={isLogin ? "done" : "next"}
             error={errors.password}
             inputRef={passwordRef}
           >
@@ -650,11 +719,11 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
             <div className="link-row">
               <span />
               <Link
-                href={
+                href={withPreview(
                   email.trim()
                     ? `/forgot-password?email=${encodeURIComponent(email.trim())}`
-                    : "/forgot-password"
-                }
+                    : "/forgot-password",
+                )}
               >
                 Forgot password?
               </Link>

@@ -14,6 +14,7 @@ import {
   School,
 } from "lucide-react";
 import { AppShell } from "./AppShell";
+import { usePreviewHref } from "@/lib/navigation";
 import {
   authGet,
   fetchCurrentUserProfile,
@@ -48,7 +49,8 @@ function sectionInfo(id: HomeSummarySection): SectionInfo {
 
 function featuredHref(doc: HomeFeatured): string {
   const base = sectionInfo(doc.section).href;
-  return `${base}${base.includes("?") ? "&" : "?"}q=${encodeURIComponent(doc.name)}`;
+  const title = doc.name.replace(/\.pdf$/i, "").replace(/_/g, " ").trim();
+  return `${base}${base.includes("?") ? "&" : "?"}q=${encodeURIComponent(title)}`;
 }
 
 function formatDate(date: Date): string {
@@ -158,6 +160,7 @@ function FeaturedThumbnail({ doc, Icon }: { doc: HomeFeatured; Icon: typeof Book
 }
 
 export function HomeScreen() {
+  const withPreview = usePreviewHref();
   const [name, setName] = useState("Student");
   const [today, setToday] = useState("");
   const [summary, setSummary] = useState<HomeSummary | null>(null);
@@ -224,7 +227,7 @@ export function HomeScreen() {
             {summaryLoading && <LoaderCircle className="home-spinner" size={20} aria-label="Loading library totals" />}
           </div>
           <div className="home-category-grid">
-            <Link className="home-category" href="/dashboard">
+            <Link className="home-category" href={withPreview("/dashboard")}>
               <span className="home-category-icon"><School size={22} aria-hidden="true" /></span>
               <span className="home-category-copy">
                 <strong>Secondary school</strong>
@@ -232,7 +235,7 @@ export function HomeScreen() {
               </span>
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
-            <Link className="home-category" href="/dashboard?section=primary">
+            <Link className="home-category" href={withPreview("/dashboard?section=primary")}>
               <span className="home-category-icon primary"><GraduationCap size={22} aria-hidden="true" /></span>
               <span className="home-category-copy">
                 <strong>Primary school</strong>
@@ -250,7 +253,7 @@ export function HomeScreen() {
               const total = summary?.sections[id];
               const unit = id === "books" ? "book" : id === "papers" ? "paper" : id === "notes" ? "note" : "marking key";
               return (
-                <Link key={id} className="home-quick-card" href={href}>
+                <Link key={id} className="home-quick-card" href={withPreview(href)}>
                   <span className={`home-quick-icon ${id}`}><Icon size={20} aria-hidden="true" /></span>
                   <span className="home-quick-copy"><strong>{label}</strong><small>{countLabel(total, unit) ?? "Browse resources"}</small></span>
                   <ArrowRight size={16} aria-hidden="true" />
@@ -270,7 +273,7 @@ export function HomeScreen() {
                 const info = sectionInfo(doc.section);
                 const Icon = info.icon;
                 return (
-                  <Link className="home-featured-card" href={featuredHref(doc)} key={`${doc.section}-${doc.id}`}>
+                  <Link className="home-featured-card" href={withPreview(featuredHref(doc))} key={`${doc.section}-${doc.id}`}>
                     <FeaturedThumbnail doc={doc} Icon={Icon} />
                     <span className="home-featured-name">{doc.name}</span>
                     <span className="home-featured-meta">{info.label}{doc.category ? ` · ${doc.category}` : ""}</span>

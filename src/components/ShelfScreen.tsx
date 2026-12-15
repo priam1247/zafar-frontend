@@ -35,6 +35,7 @@ import {
   safeMessage,
 } from "@/lib/api";
 import { isDemoMode } from "@/lib/demo";
+import { usePreviewHref } from "@/lib/navigation";
 import {
   cn,
   formatSize,
@@ -73,6 +74,7 @@ function formatCategoryLabel(raw: string): string {
 
 export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
   const { showToast } = useToast();
+  const withPreview = usePreviewHref();
 
   // Past Papers shelf toggles between Secondary (`papers`: MSCE/JCE) and Primary (`primary`: PSLC)
   const [paperLevel, setPaperLevel] = useState<"papers" | "primary">("papers");
@@ -99,7 +101,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
           title: "Books",
           subtitle:
             "Form 1–4 secondary textbooks and revision guides — free every day.",
-          searchPlaceholder: "Search textbooks by Form 1–4, subject, or title…",
+          searchPlaceholder: "Search books by form or subject…",
           emptyNoun: "books",
           filterHeading: "Form level",
         };
@@ -112,8 +114,8 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
               : "MSCE & JCE MANEB and mock past examination papers — free every day.",
           searchPlaceholder:
             paperLevel === "primary"
-              ? "Search PSLC papers or Standard 1–8 resources…"
-              : "Search MSCE or JCE papers by subject, Mock/MANEB, or year…",
+              ? "Search PSLC papers by subject or year…"
+              : "Search MSCE/JCE by subject or year…",
           emptyNoun: "past papers",
           filterHeading: paperLevel === "primary" ? "Primary folder" : "Exam series",
         };
@@ -122,7 +124,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
           title: "Notes",
           subtitle:
             "Subject study notes, pamphlets, and exam syllabuses across 15 subjects.",
-          searchPlaceholder: "Search study notes by subject, form, or topic…",
+          searchPlaceholder: "Search notes by subject or topic…",
           emptyNoun: "notes",
           filterHeading: "Subject folder",
         };
@@ -131,7 +133,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
           title: "Marking Keys",
           subtitle:
             "Official MANEB & mock marking schemes with step-by-step mark allocations.",
-          searchPlaceholder: "Search marking keys by subject, MSCE/JCE, or year…",
+          searchPlaceholder: "Search keys by subject or year…",
           emptyNoun: "marking keys",
           filterHeading: "Exam series",
         };
@@ -142,6 +144,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
   const [selectedCategory, setSelectedCategory] = useState<string>("");
   const [searchInput, setSearchInput] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
+  const [urlInitialized, setUrlInitialized] = useState(false);
   const [sortBy, setSortBy] = useState<SortKey>("name-asc");
 
   const [items, setItems] = useState<DriveDoc[]>([]);
@@ -162,6 +165,14 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
 
   const loadSeqRef = useRef(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
+  const downloadControllerRef = useRef<AbortController | null>(null);
+
+  useEffect(
+    () => () => {
+      downloadControllerRef.current?.abort();
+    },
+    [],
+  );
 
   // Sync URL `?section=primary`, `?category=...`, `?q=...`, plus `/` shortcut
   useEffect(() => {
@@ -179,6 +190,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       setSearchInput(q);
       setDebouncedQuery(q);
     }
+    setUrlInitialized(true);
 
     const recent = getRecentDownloads();
     setDownloadStartedIds(new Set(recent.map((r) => String(r.id))));
@@ -348,8 +360,27 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
   );
 
   useEffect(() => {
+    if (!urlInitialized) return;
     void fetchPage(0, false);
-  }, [fetchPage]);
+  }, [fetchPage, urlInitialized]);
+
+  // Keep shelf filters deep-linkable while preserving preview/demo flags.
+  useEffect(() => {
+    if (!urlInitialized) return;
+    const params = new URLSearchParams(window.location.search);
+    params.delete("section");
+    params.delete("level");
+    params.delete("category");
+    params.delete("q");
+    if (variant === "papers" && paperLevel === "primary") {
+      params.set("section", "primary");
+    }
+    if (selectedCategory) params.set("category", selectedCategory);
+    if (debouncedQuery) params.set("q", debouncedQuery);
+    const query = params.toString();
+    const nextUrl = `${window.location.pathname}${query ? `?${query}` : ""}${window.location.hash}`;
+    window.history.replaceState(window.history.state, "", nextUrl);
+  }, [urlInitialized, variant, paperLevel, selectedCategory, debouncedQuery]);
 
   // Compute spare allowances in other shelves when this shelf hits 0
   const spareSummary = useMemo(() => {
@@ -382,6 +413,8 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       return;
     }
 
+    const controller = new AbortController();
+    downloadControllerRef.current = controller;
     setDownloadBusy(true);
     setActiveDownloadId(doc.id);
     setDownloadStage("Preparing…");
@@ -390,7 +423,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       const ticket = await authPostJSON<DownloadTicket>(
         `/drive/download/${encodeURIComponent(doc.id)}?section=${encodeURIComponent(activeSection)}`,
         null,
-        { timeout: TICKET_TIMEOUT_MS },
+        { timeout: TICKET_TIMEOUT_MS, signal: controller.signal },
       );
 
       if (ticket?.quota) {
@@ -416,7 +449,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
         const claim = await authPostJSON<{ quota?: QuotaResponse }>(
           `/drive/claim/${encodeURIComponent(String(ticket.download_id))}`,
           null,
-          { timeout: TICKET_TIMEOUT_MS },
+          { timeout: TICKET_TIMEOUT_MS, signal: controller.signal },
         );
         if (claim?.quota) applyQuota(claim.quota);
       }
@@ -426,6 +459,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       // Fetch the bytes first so a 429/403/502 from the Worker becomes a toast
       // with the real detail instead of a saved error page.
       const blob = await fetchDownloadBlob(resolvedUrl, {
+        signal: controller.signal,
         onProgress: (loaded, total) => {
           if (total && total > 0) {
             const pct = Math.min(100, Math.round((loaded / total) * 100));
@@ -483,10 +517,21 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
         );
       }
     } finally {
+      if (downloadControllerRef.current === controller) {
+        downloadControllerRef.current = null;
+      }
       setDownloadBusy(false);
       setActiveDownloadId(null);
       setDownloadStage("");
     }
+  }
+
+  function selectPaperLevel(level: "papers" | "primary") {
+    if (paperLevel === level) return;
+    setPaperLevel(level);
+    setSelectedCategory("");
+    setSearchInput("");
+    setDebouncedQuery("");
   }
 
   const hasFilters = Boolean(debouncedQuery || selectedCategory);
@@ -540,18 +585,13 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
         <div
           role="group"
           aria-label="Choose education level"
-          className="dash-tabs"
+          className="dash-tabs scroll shelf-level-tabs"
         >
           <button
             type="button"
             aria-pressed={paperLevel === "papers"}
             className={paperLevel === "papers" ? "on" : ""}
-            onClick={() => {
-              if (paperLevel !== "papers") {
-                setPaperLevel("papers");
-                setSelectedCategory("");
-              }
-            }}
+            onClick={() => selectPaperLevel("papers")}
           >
             Secondary (MSCE &amp; JCE)
           </button>
@@ -559,12 +599,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
             type="button"
             aria-pressed={paperLevel === "primary"}
             className={paperLevel === "primary" ? "on" : ""}
-            onClick={() => {
-              if (paperLevel !== "primary") {
-                setPaperLevel("primary");
-                setSelectedCategory("");
-              }
-            }}
+            onClick={() => selectPaperLevel("primary")}
           >
             Primary (PSLC)
           </button>
@@ -710,7 +745,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
               </button>
             )}
             <Link
-              href={`/help?section=${encodeURIComponent(activeSection)}${debouncedQuery ? `&title=${encodeURIComponent(debouncedQuery)}` : ""}#request`}
+              href={withPreview(`/help?section=${encodeURIComponent(activeSection)}${debouncedQuery ? `&title=${encodeURIComponent(debouncedQuery)}` : ""}#request`)}
               className="btn btn-primary btn-sm"
             >
               Request this {variant === "books" ? "book" : "paper"}
@@ -752,10 +787,10 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
                 <div className="card-meta">
                   <span>{sizeLabel ? `${sizeLabel} · PDF` : "PDF"}</span>
                   {showCat ? (
-                    <>
+                    <span className="card-meta-category">
                       <span aria-hidden="true">·</span>
                       <span>{formatCategoryLabel(showCat)}</span>
-                    </>
+                    </span>
                   ) : null}
                 </div>
 
@@ -807,7 +842,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       <div className="ask-row">
         <span>Can&apos;t find a specific paper, textbook, or marking key?</span>
         <Link
-          href={`/help?section=${encodeURIComponent(activeSection)}#request`}
+          href={withPreview(`/help?section=${encodeURIComponent(activeSection)}#request`)}
           className="btn-link"
         >
           Request a missing file →

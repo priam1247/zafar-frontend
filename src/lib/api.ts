@@ -663,11 +663,14 @@ function dataUriToBlob(url: string): Blob {
  * and `code`) so the screen can toast it, instead of saving an error page or
  * JSON body as a PDF file.
  */
+export const DOWNLOAD_TIMEOUT_MS = 120_000;
+
 export async function fetchDownloadBlob(
   url: string,
   opts?: {
     onProgress?: (loaded: number, total: number | null) => void;
     signal?: AbortSignal;
+    timeout?: number;
   },
 ): Promise<Blob> {
   // Demo mode returns a generated sample as a data: URI — decode it directly
@@ -678,73 +681,88 @@ export async function fetchDownloadBlob(
     return blob;
   }
 
-  let res: Response;
+  const controller = new AbortController();
+  const callerSignal = opts?.signal;
+  const abortFromCaller = () => controller.abort(callerSignal?.reason);
+  if (callerSignal?.aborted) abortFromCaller();
+  else callerSignal?.addEventListener("abort", abortFromCaller, { once: true });
+
+  let timedOut = false;
+  const timer = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, opts?.timeout ?? DOWNLOAD_TIMEOUT_MS);
+
   try {
-    res = await fetch(url, { method: "GET", signal: opts?.signal });
-  } catch (err) {
-    if (err && typeof err === "object" && (err as { name?: string }).name === "AbortError") {
+    const res = await fetch(url, { method: "GET", signal: controller.signal });
+    if (!res.ok) {
+      const data = await res.json().catch(() => ({}));
+      throw apiErrorFromResponse(res, data);
+    }
+
+    const rawType = (res.headers?.get?.("Content-Type") || "").split(";")[0].trim();
+    const contentType = rawType.toLowerCase();
+    // Defense in depth: the Worker follows Drive's virus-scan interstitial, but
+    // if an HTML page still arrives it must never be saved as a .pdf.
+    if (contentType === "text/html") {
       throw new ApiError(
-        "This is taking too long. Check your connection and try again.",
-        { status: 0, timeout: true },
+        "This file is too large for the public download path. Please report it so it can be served directly.",
+        { status: 502, code: "file_too_large", hasDetail: true },
       );
     }
-    throw err;
-  }
 
-  if (!res.ok) {
-    const data = await res.json().catch(() => ({}));
-    throw apiErrorFromResponse(res, data);
-  }
+    const totalRaw = res.headers?.get?.("Content-Length");
+    const totalNum = totalRaw ? Number(totalRaw) : NaN;
+    const total = Number.isFinite(totalNum) && totalNum > 0 ? totalNum : null;
+    const onProgress = opts?.onProgress;
+    const blobType =
+      rawType && contentType !== "application/octet-stream" ? rawType : "application/pdf";
 
-  const rawType = (res.headers?.get?.("Content-Type") || "").split(";")[0].trim();
-  const contentType = rawType.toLowerCase();
-  // Defense in depth: the Worker follows Drive's virus-scan interstitial, but
-  // if an HTML page still arrives it must never be saved as a .pdf.
-  if (contentType === "text/html") {
-    throw new ApiError(
-      "This file is too large for the public download path. Please report it so it can be served directly.",
-      { status: 502, code: "file_too_large", hasDetail: true },
-    );
-  }
+    if (!onProgress || !res.body || typeof res.body.getReader !== "function") {
+      const responseBlob = await res.blob();
+      if (responseBlob.size === 0) {
+        throw new ApiError("The file came back empty. Please try again.", {
+          status: 502,
+          hasDetail: true,
+        });
+      }
+      onProgress?.(responseBlob.size, total ?? responseBlob.size);
+      return new Blob([responseBlob], { type: blobType });
+    }
 
-  const totalRaw = res.headers?.get?.("Content-Length");
-  const totalNum = totalRaw ? Number(totalRaw) : NaN;
-  const total = Number.isFinite(totalNum) && totalNum > 0 ? totalNum : null;
-  const onProgress = opts?.onProgress;
-  const blobType =
-    rawType && contentType !== "application/octet-stream" ? rawType : "application/pdf";
-
-  if (!onProgress || !res.body || typeof res.body.getReader !== "function") {
-    const blob = await res.blob();
-    if (blob.size === 0) {
+    const reader = res.body.getReader();
+    const chunks: BlobPart[] = [];
+    let loaded = 0;
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (value && value.byteLength) {
+        chunks.push(value);
+        loaded += value.byteLength;
+        onProgress(loaded, total);
+      }
+    }
+    if (loaded === 0) {
       throw new ApiError("The file came back empty. Please try again.", {
         status: 502,
         hasDetail: true,
       });
     }
-    onProgress?.(blob.size, total ?? blob.size);
-    return blob;
-  }
-
-  const reader = res.body.getReader();
-  const chunks: BlobPart[] = [];
-  let loaded = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value && value.byteLength) {
-      chunks.push(value);
-      loaded += value.byteLength;
-      onProgress(loaded, total);
+    return new Blob(chunks, { type: blobType });
+  } catch (err) {
+    const isAbort =
+      err && typeof err === "object" && (err as { name?: string }).name === "AbortError";
+    if (timedOut || (isAbort && !callerSignal?.aborted)) {
+      throw new ApiError(
+        "This download took too long. Check your connection and try again.",
+        { status: 0, timeout: true },
+      );
     }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+    callerSignal?.removeEventListener("abort", abortFromCaller);
   }
-  if (loaded === 0) {
-    throw new ApiError("The file came back empty. Please try again.", {
-      status: 502,
-      hasDetail: true,
-    });
-  }
-  return new Blob(chunks, { type: blobType });
 }
 
 function isRetryable(err: unknown): boolean {
@@ -1210,7 +1228,7 @@ export async function authGetMeta<T = unknown>(
 export async function authPostJSON<T = unknown>(
   path: string,
   body?: Record<string, unknown> | null,
-  opts?: { timeout?: number },
+  opts?: { timeout?: number; signal?: AbortSignal },
 ): Promise<T> {
   const token = getToken();
   if (!token) handleUnauthorized();
@@ -1218,6 +1236,7 @@ export async function authPostJSON<T = unknown>(
     path,
     {
       method: "POST",
+      signal: opts?.signal,
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,

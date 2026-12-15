@@ -39,8 +39,13 @@ import { Logo } from "./Logo";
 
 let sessionBootstrapped = false;
 let cachedSiteConfigMem: SiteConfig | null = null;
-let cachedIsAdminMem = false;
 let profileSyncedForToken: string | null = null;
+
+export function resetAppShellSessionCache() {
+  sessionBootstrapped = false;
+  cachedSiteConfigMem = null;
+  profileSyncedForToken = null;
+}
 
 export type NavTabId =
   | "home"
@@ -126,7 +131,7 @@ export function AppShell({
   const [userLabel, setUserLabel] = useState("Student");
   const [userInitials, setUserInitials] = useState("S");
   const [userEmail, setUserEmail] = useState("");
-  const [isAdmin, setIsAdmin] = useState(cachedIsAdminMem);
+  const [isAdmin, setIsAdmin] = useState(false);
   const [siteConfig, setSiteConfig] = useState<SiteConfig | null>(
     cachedSiteConfigMem,
   );
@@ -162,8 +167,9 @@ export function AppShell({
 
     const tok = getToken();
     if (!tok && !demo) {
-      sessionBootstrapped = false;
-      cachedIsAdminMem = false;
+      resetAppShellSessionCache();
+      setIsAdmin(false);
+      setSiteConfig(null);
       router.replace("/login");
       return;
     }
@@ -174,10 +180,7 @@ export function AppShell({
     setUserEmail(me.email || "");
 
     const claims = jwtPayload(tok);
-    if (isAdminRole(claims?.role as string | undefined)) {
-      cachedIsAdminMem = true;
-      setIsAdmin(true);
-    }
+    setIsAdmin(isAdminRole(claims?.role as string | undefined));
     sessionBootstrapped = true;
     setAuthReady(true);
 
@@ -190,7 +193,7 @@ export function AppShell({
       profileSyncedForToken = tok;
       fetchCurrentUserProfile()
         .then((profile) => {
-          if (profile) {
+          if (profile && getToken() === tok) {
             setUserLabel(fullName());
             setUserInitials(initials());
             setUserEmail(profile.email || "");
@@ -202,7 +205,7 @@ export function AppShell({
     // Site-wide announcement / maintenance banner (sessionStorage TTL cached)
     fetchSiteConfig()
       .then((cfg) => {
-        if (cfg) {
+        if (cfg && getToken() === tok) {
           cachedSiteConfigMem = cfg;
           setSiteConfig(cfg);
         }
@@ -212,10 +215,8 @@ export function AppShell({
     // Verify admin capability via `/admin/whoami` (sessionStorage + inflight deduped)
     fetchAdminWhoami()
       .then((who) => {
-        if (isAdminRole(who?.role)) {
-          cachedIsAdminMem = true;
-          setIsAdmin(true);
-        }
+        if (getToken() !== tok) return;
+        setIsAdmin(isAdminRole(who?.role));
       })
       .catch(() => {});
   }, [router]);
@@ -269,9 +270,9 @@ export function AppShell({
   }, [drawerOpen, confirmLogout, quotaModalOpen]);
 
   function handleLogoutConfirmed() {
-    sessionBootstrapped = false;
-    cachedIsAdminMem = false;
-    cachedSiteConfigMem = null;
+    resetAppShellSessionCache();
+    setIsAdmin(false);
+    setSiteConfig(null);
     signOut();
     setConfirmLogout(false);
     setDrawerOpen(false);
@@ -294,6 +295,11 @@ export function AppShell({
       {userInitials}
     </span>
   );
+  const quotaLabel = quotaBadge
+    ? quotaBadge.left === 0
+      ? `No ${quotaNoun(quotaBadge.section, 0)} left today`
+      : `${quotaBadge.left} ${quotaNoun(quotaBadge.section, quotaBadge.left)} left today`
+    : undefined;
 
   return (
     <div className="dash" data-active-tab={activeTab}>
@@ -394,14 +400,13 @@ export function AppShell({
                 type="button"
                 onClick={() => setQuotaModalOpen(true)}
                 className="quota-pill"
+                aria-label={quotaLabel}
+                title={quotaLabel}
                 data-low={quotaBadge.left === 0 ? "zero" : quotaBadge.left === 1 ? "one" : undefined}
               >
                 <span className="dot" aria-hidden="true" />
-                <span className="quota-text">
-                  {quotaBadge.left === 0
-                    ? `No ${quotaNoun(quotaBadge.section, 0)} left today`
-                    : `${quotaBadge.left} ${quotaNoun(quotaBadge.section, quotaBadge.left)} left today`}
-                </span>
+                <span className="quota-count" aria-hidden="true">{quotaBadge.left}</span>
+                <span className="quota-text">{quotaLabel}</span>
               </button>
             )}
             <Link
