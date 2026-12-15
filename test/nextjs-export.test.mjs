@@ -340,7 +340,9 @@ test("Mobile viewport and functional audit regressions are guarded", () => {
   assert.ok(home.includes('replace(/\\.pdf$/i, "")') && home.includes("withPreview(featuredHref(doc))"));
   assert.ok(settings.includes("resetAppShellSessionCache()"));
   assert.ok(shell.includes("resetAppShellSessionCache") && !shell.includes("cachedIsAdminMem"));
-  assert.ok(api.includes("DOWNLOAD_TIMEOUT_MS = 120_000") && api.includes("new Blob([responseBlob], { type: blobType })"));
+  assert.ok(!api.includes("fetchDownloadBlob") && !api.includes("DOWNLOAD_TIMEOUT_MS"));
+  assert.ok(shelf.includes("a.href = resolvedUrl") && shelf.includes("a.download = filename"));
+  assert.ok(!shelf.includes("URL.createObjectURL(blob)"));
   assert.ok(auth.includes('host === "localhost"') && auth.includes('enterKeyHint={isLogin ? "done" : "next"}'));
   assert.ok(auth.includes("await resendThenOpenVerification") && auth.includes("inert={googlePending}"));
   assert.ok(verify.includes("if (!ready)"));
@@ -439,11 +441,11 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
     "ShelfScreen sorts on the server so pagination follows the selected order",
   );
   assert.ok(
-    shelfSource.includes("fetchDownloadBlob") &&
-      shelfSource.includes("URL.createObjectURL") &&
-      !shelfSource.includes("a.href = resolvedUrl") &&
-      !shelfSource.includes("FILE_TIMEOUT_MS"),
-    "ShelfScreen fetches through the proxy and only saves after the response is validated",
+    shelfSource.includes("a.href = resolvedUrl") &&
+      shelfSource.includes("a.download = filename") &&
+      !shelfSource.includes("fetchDownloadBlob") &&
+      !shelfSource.includes("URL.createObjectURL"),
+    "ShelfScreen hands signed URLs to the browser's native download manager",
   );
   assert.ok(
     shelfSource.includes("isDailyLimitError") &&
@@ -460,10 +462,9 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
     apiSource.includes("export function safeMessage") &&
       apiSource.includes("hasDetail") &&
       apiSource.includes("export function isDailyLimitError") &&
-      apiSource.includes("export async function fetchDownloadBlob") &&
-      apiSource.includes("text/html") &&
-      apiSource.includes("apiErrorFromResponse"),
-    "api.ts surfaces structured proxy `detail` errors and validates fetched download bytes",
+      apiSource.includes("apiErrorFromResponse") &&
+      !apiSource.includes("fetchDownloadBlob"),
+    "api.ts surfaces structured API errors while file bytes stay in the browser download manager",
   );
   assert.ok(
     apiSource.includes("res.headers?.get?.(\"X-Error-Code\")") &&
