@@ -52,7 +52,7 @@ function cleanDisplayTitle(name: string): string {
 }
 
 function safePdfFilename(name: string): string {
-  const base = name.replace(/[\\/:*?"<>|]+/g, "-").trim() || "StudyMW-Document";
+  const base = name.replace(/[\\/:*?"<>|]+/g, "-").trim() || "StudyMalawi-Document";
   return /\.pdf$/i.test(base) ? base : `${base}.pdf`;
 }
 

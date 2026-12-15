@@ -1,5 +1,5 @@
 /**
- * StudyMW API & Session Client
+ * Study Malawi API & Session Client
  * Speaks the exact production FastAPI contract on Koyeb (`zafar-backend`) and
  * signed Cloudflare Worker download proxy (`download-proxy`).
  *
@@ -179,7 +179,7 @@ export function getApiBaseUrl(): string {
           target.origin + target.pathname.replace(/\/+$/, "");
       } else {
         console.warn(
-          "StudyMW: ?api= is only honoured on a local page — ignoring it.",
+          "Study Malawi: ?api= is only honoured on a local page — ignoring it.",
         );
       }
     }

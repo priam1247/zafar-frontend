@@ -1,15 +1,15 @@
 <div align="center">
 
-<img src="public/assets/img/icon.svg" alt="StudyMW mark" width="76" height="76" />
+<img src="public/assets/img/icon.svg" alt="Study Malawi mark" width="76" height="76" />
 
-# STUDYMW
+# Study Malawi
 
 **Free MSCE, JCE & PSLCE Past Papers, Marking Keys, Textbooks & Notes for Malawian Learners**
 
-[![Live Site](https://img.shields.io/badge/Live-studymw.netlibrary.dpdns.org-135166?style=for-the-badge)](https://studymw.netlibrary.dpdns.org)
+[![Live Site](https://img.shields.io/badge/Live-studymw.netlibrary.dpdns.org-013330?style=for-the-badge)](https://studymw.netlibrary.dpdns.org)
 [![Next.js 16](https://img.shields.io/badge/Next.js-16_Static_Export-000000?style=for-the-badge&logo=nextdotjs)](https://nextjs.org)
-[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-16607A?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
-[![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-1D7390?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
+[![TypeScript](https://img.shields.io/badge/TypeScript-5.9-0C7570?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org)
+[![Tailwind CSS v4](https://img.shields.io/badge/Tailwind_CSS-v4-1CB5B0?style=for-the-badge&logo=tailwindcss&logoColor=white)](https://tailwindcss.com)
 [![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers_Static_Assets-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/workers/static-assets/)
 
 </div>
@@ -18,7 +18,7 @@
 
 ## Overview
 
-**STUDYMW** is an online study library built for Malawian secondary and primary learners. Every verified student account gets a free, fair daily download allowance across four dedicated shelves—**Books**, **Past Papers** (Secondary MSCE/JCE + Primary PSLCE), **Notes**, and **Marking Keys**—powered by a Next.js 16 static frontend on Cloudflare Workers and a FastAPI backend on Koyeb.
+**Study Malawi** is an online study library built for Malawian secondary and primary learners. Every verified student account gets a free, fair daily download allowance across four dedicated shelves—**Books**, **Past Papers** (Secondary MSCE/JCE + Primary PSLCE), **Notes**, and **Marking Keys**—powered by a Next.js 16 static frontend on Cloudflare Workers and a FastAPI backend on Koyeb.
 
 ---
 
@@ -38,9 +38,9 @@
 | Layer | Technology | Role |
 | :--- | :--- | :--- |
 | **Frontend** | Next.js 16 (App Router, `output: "export"`), React 19, TypeScript 5.9 | Pre-rendered static HTML/CSS/JS exported into `web/` |
-| **Styling & Motion** | Tailwind CSS v4, Motion (`motion/react`), self-hosted `Inter` variable font | Clean neutral canvas (`#F4F5F3`), `#135166` → `#1D7390` brand system, accessible floating fields |
+| **Styling & Motion** | Tailwind CSS v4, Motion (`motion/react`), self-hosted Bricolage Grotesque + Public Sans | Flat Study Malawi system: froth canvas (`#f8fcff`), blaqua ink (`#013330`), aquatic accent (`#1cb5b0`), no gradients or shadows, label-over-input fields |
 | **Edge Hosting** | Cloudflare Workers Static Assets (`wrangler.jsonc` → `./web`) | Serves `https://studymw.netlibrary.dpdns.org` with `_headers` & `_redirects` |
-| **Download Streamer** | `worker.js` (Cloudflare Worker) | Verifies resumable HMAC tickets and streams Google Drive files |
+| **Download Streamer** | Separate `download-proxy` Cloudflare Worker (`worker.js`, its own repo) | Verifies short-lived HMAC tickets and streams Google Drive files |
 | **Backend API** | FastAPI on Koyeb | Auth, OTP verification, Google token verification, quotas, catalogue & admin routes |
 
 ---
@@ -63,11 +63,12 @@
 │   └── lib/                  # Koyeb API client, auth storage, demo mode & utilities
 ├── public/                   # Static icons, hero artwork, manifest, _headers, _redirects
 ├── web/                      # Compiled Next.js static export deployed by Cloudflare
-├── studymw-auth-next/        # Reference auth design & interaction prototype
+├── study-malawi/             # Study Malawi design blueprint (read-only reference)
+├── studymw-auth-next/        # Reference auth design & interaction prototype (frozen)
 ├── docs/                     # Cloudflare + Koyeb deployment & API contract runbooks
 ├── test/                     # Node ESM verification suite (routes, security, contracts)
 ├── server.js                 # Zero-dependency local static preview server (port 4173)
-├── worker.js                 # Signed Google Drive download streaming Worker
+├── tools/make-icons.py       # Pillow generator for the favicon/PWA/OG icon set
 └── wrangler.jsonc            # Cloudflare Workers Static Assets configuration
 ```
 

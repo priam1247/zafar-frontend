@@ -1,5 +1,5 @@
 /**
- * Zero-dependency static preview server for StudyMW (`web/`).
+ * Zero-dependency static preview server for Study Malawi (`web/`).
  * Emulates Cloudflare Pages / Workers static routing + `_redirects`:
  *  - Clean URLs (`/login` -> `web/login.html`, `/` -> `web/index.html`)
  *  - Legacy `.html` and retired routes (`_redirects` 301s, preserving query strings)
@@ -141,7 +141,7 @@ function createStaticServer() {
 if (require.main === module) {
   const server = createStaticServer();
   server.listen(PORT, HOST, () => {
-    console.log(`StudyMW static preview listening on http://${HOST}:${PORT}`);
+    console.log(`Study Malawi static preview listening on http://${HOST}:${PORT}`);
   });
 }
 

@@ -504,7 +504,7 @@ export function AdminScreen() {
   return (
     <AppShell
       activeTab="admin"
-      eyebrow="STUDYMW ADMIN"
+      eyebrow="STUDY MALAWI ADMIN"
       title="Admin Portal"
       subtitle={
         adminMe?.role
