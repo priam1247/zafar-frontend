@@ -400,6 +400,24 @@ export async function handleDemoRequest(
       featured: ["b1", "p1", "n1", "k1"],
     });
   }
+  if (pathname === "/drive/summary") {
+    const sections: Record<string, number> = {};
+    for (const section of ["papers", "primary", "books", "notes", "marking-keys"]) {
+      sections[section] = (DOCS[section] || []).length;
+    }
+    const featuredIds = ["b1", "p1", "n1", "k1"];
+    const order = ["books", "papers", "primary", "notes", "marking-keys"];
+    const featured = featuredIds.flatMap((id) => {
+      for (const section of order) {
+        const doc = (DOCS[section] || []).find((item) => item.id === id);
+        if (doc) {
+          return [{ id: doc.id, name: doc.name, section, category: doc.category, size_bytes: doc.size_bytes }];
+        }
+      }
+      return [];
+    });
+    return jsonResponse(200, { sections, featured });
+  }
   if (pathname === "/auth/me" && method === "GET") {
     let saved = { name: "Chisomo Banda", email: "chisomo.banda@gmail.com" };
     if (typeof window !== "undefined") {
