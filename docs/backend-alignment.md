@@ -54,7 +54,7 @@ typing a password.
 
 Frontend changes:
 - Validate `@gmail.com` in the register form, before submit.
-- Say *why* on the field itself — "ZAFAR sends your code from Gmail, so use a
+- Say *why* on the field itself — "Study Malawi sends your code from Gmail, so use a
   Gmail address" — not a bare error.
 - Humanise that 422 in `friendlyError` as a fallback.
 - The forgot-password and login fields stay any-email (the backend looks up
@@ -86,8 +86,8 @@ email's local part and uniquified (`john`, `john2`, `john3`).
 
 The frontend assumes it is an email in two places:
 
-- `Zafar.username()` splits `sub` on `@` and title-cases the result — the comment
-  says "the JWT subject is an email address", which is false. It still produces a
+- The old frontend's `username()` helper split `sub` on `@` and title-cased the
+  result — its comment said "the JWT subject is an email address", which is false. It still produces a
   plausible word ("John", "John2"), which is why nobody noticed.
 - `_currentUserSuffix()` uses `sub` as the bookmark namespace. That is safe
   (usernames are unique), but a deleted-and-re-registered account gets `john2`
@@ -264,7 +264,7 @@ Frontend changes:
   `/auth/forgot-password`, `/auth/reset-password`, `/drive/health`,
   `/drive/refresh`, `/health`, `/health/db`. Also record that `/auth/login`
   accepts a legacy username, and that registration is Gmail-only.
-- **Comments**: `Zafar.username()` claims `sub` is an email (§3); `config.js`
+- **Comments**: the old `username()` helper claimed `sub` is an email (§3); `config.js`
   says the limits are "as the backend enforces them today" — make it point at
   the settings, not at the number.
 

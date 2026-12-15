@@ -152,8 +152,8 @@ export function AppShell({
 
     const params = new URLSearchParams(window.location.search);
     const preserved = new URLSearchParams();
-    if (params.get("demo") === "1") preserved.set("demo", "1");
-    if (params.get("admin") === "1") preserved.set("admin", "1");
+    if (demo && params.get("demo") === "1") preserved.set("demo", "1");
+    if (demo && params.get("admin") === "1") preserved.set("admin", "1");
     const suffix = preserved.toString();
     setQuerySuffix(suffix ? `?${suffix}` : "");
 

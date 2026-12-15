@@ -99,7 +99,7 @@ it happens.
 
 ## Deploying it
 
-1. `GOOGLE_CLIENT_ID` is unrelated to this, but `ADMIN_2FA_ISSUER` (e.g. `StudyMW`)
+1. `GOOGLE_CLIENT_ID` is unrelated to this, but `ADMIN_2FA_ISSUER` (e.g. `Study Malawi`)
    belongs in the environment if you add TOTP.
 2. Mount the router in `main.py` next to the others.
 3. If the routes are not ready, `GET /admin/whoami` answering **404** is already

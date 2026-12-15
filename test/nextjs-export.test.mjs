@@ -337,10 +337,16 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
     "ShelfScreen sorts on the server so pagination follows the selected order",
   );
   assert.ok(
-    shelfSource.includes("a.href = resolvedUrl") &&
-      !shelfSource.includes("FILE_TIMEOUT_MS") &&
-      !shelfSource.includes("resp.blob()"),
-    "ShelfScreen uses the native download manager without buffering or a file timeout",
+    shelfSource.includes("fetchDownloadBlob") &&
+      shelfSource.includes("URL.createObjectURL") &&
+      !shelfSource.includes("a.href = resolvedUrl") &&
+      !shelfSource.includes("FILE_TIMEOUT_MS"),
+    "ShelfScreen fetches through the proxy and only saves after the response is validated",
+  );
+  assert.ok(
+    shelfSource.includes("isDailyLimitError") &&
+      shelfSource.includes("Daily allowance reached"),
+    "ShelfScreen surfaces the daily allowance message for 429 limit_reached responses",
   );
   assert.ok(
     !shelfSource.includes("queueConfirm") &&
@@ -348,12 +354,39 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
       !shelfSource.includes("setQuotaBadge((prev)"),
     "ShelfScreen no longer confirms downloads or guesses quota state on 429",
   );
+  assert.ok(
+    apiSource.includes("export function safeMessage") &&
+      apiSource.includes("hasDetail") &&
+      apiSource.includes("export function isDailyLimitError") &&
+      apiSource.includes("export async function fetchDownloadBlob") &&
+      apiSource.includes("text/html") &&
+      apiSource.includes("apiErrorFromResponse"),
+    "api.ts surfaces structured proxy `detail` errors and validates fetched download bytes",
+  );
+  assert.ok(
+    apiSource.includes("res.headers?.get?.(\"X-Error-Code\")") &&
+      apiSource.includes("(data as { code?: unknown }).code") &&
+      apiSource.includes("extractDetailString"),
+    "api.ts reads X-Error-Code, body `code`, and structured detail strings",
+  );
   const demoSource = fs.readFileSync(path.join(SRC, "lib/demo.ts"), "utf8");
   assert.ok(
     demoSource.includes("Ticket creation is free") &&
       demoSource.includes("/drive/claim/") &&
       !demoSource.includes("/drive/confirm/"),
     "Demo mode mirrors free tickets and proxy-side allowance claims",
+  );
+  assert.ok(
+    demoSource.includes("isDemoHostAllowed") &&
+      demoSource.includes("purgeDemoToken") &&
+      demoSource.includes("Demo mode is not available on this site.") &&
+      !demoSource.includes("library.zafarh.dpdns.org") &&
+      !demoSource.includes("studymw.netlibrary.dpdns.org"),
+    "Demo mode is gated to local/preview hosts and unreachable on production",
+  );
+  assert.ok(
+    utilsSource.includes("secondsUntilUtcMidnight"),
+    "utils.ts centralises the UTC-midnight allowance reset",
   );
 
   // AdminScreen has debounced user search and custom confirmation dialog (no window.confirm)
