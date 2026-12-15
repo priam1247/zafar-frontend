@@ -89,7 +89,7 @@ const SHELF_LINKS: Array<{
   {
     id: "marking-keys",
     label: "Marking Keys",
-    shortLabel: "Keys",
+    shortLabel: "Marking Keys",
     href: "/marking-keys",
     Icon: KeyRound,
   },
@@ -219,6 +219,41 @@ export function AppShell({
       })
       .catch(() => {});
   }, [router]);
+
+  // Lock the document behind the mobile drawer (including iOS Safari, where
+  // overflow:hidden alone still lets the page move under a fixed overlay).
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const scrollY = window.scrollY;
+    const drawerPath = window.location.pathname;
+    const html = document.documentElement;
+    const body = document.body;
+    const previousHtmlOverflow = html.style.overflow;
+    const previousBody = {
+      position: body.style.position,
+      top: body.style.top,
+      left: body.style.left,
+      right: body.style.right,
+      width: body.style.width,
+      overflow: body.style.overflow,
+    };
+
+    html.style.overflow = "hidden";
+    body.style.position = "fixed";
+    body.style.top = `-${scrollY}px`;
+    body.style.left = "0";
+    body.style.right = "0";
+    body.style.width = "100%";
+    body.style.overflow = "hidden";
+
+    return () => {
+      html.style.overflow = previousHtmlOverflow;
+      Object.assign(body.style, previousBody);
+      if (window.location.pathname === drawerPath) {
+        window.scrollTo(0, scrollY);
+      }
+    };
+  }, [drawerOpen]);
 
   useEffect(() => {
     if (!drawerOpen && !confirmLogout && !quotaModalOpen) return;
@@ -427,8 +462,9 @@ export function AppShell({
               key={id}
               href={withQuery(href)}
               aria-current={activeTab === id ? "page" : undefined}
+              className={`tabbar-link tabbar-link-${id}`}
             >
-              <Icon size={21} strokeWidth={1.9} aria-hidden="true" />
+              <Icon size={19} strokeWidth={1.9} aria-hidden="true" />
               <span>{shortLabel}</span>
             </Link>
           ))}

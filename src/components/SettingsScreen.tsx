@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
-import { X } from "lucide-react";
+import { ArrowLeft, X } from "lucide-react";
 import { AppShell } from "./AppShell";
 import { useToast } from "./ToastProvider";
 import {
@@ -157,6 +157,10 @@ export function SettingsScreen() {
       title="Settings"
       subtitle="Your Study Malawi account, today's server download allowances, and recent download activity on this device."
     >
+      <Link href="/home" className="settings-return btn btn-outline btn-sm">
+        <ArrowLeft size={16} aria-hidden="true" />
+        Back to Home
+      </Link>
       <div className="cols-2">
         {/* Account summary + session */}
         <div className="stack">

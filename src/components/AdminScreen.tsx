@@ -1098,25 +1098,25 @@ export function AdminScreen() {
                   />
                 </div>
 
-                <label
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 10,
-                    fontSize: 13,
-                    fontWeight: 600,
-                    color: "var(--ink)",
-                    cursor: "pointer",
-                  }}
-                >
-                  <input
-                    type="checkbox"
-                    checked={maintenance}
-                    onChange={(e) => setMaintenance(e.target.checked)}
-                    style={{ width: 17, height: 17, accentColor: "var(--primary-deep)" }}
-                  />
-                  Maintenance mode (pauses library shelves for non-admins)
-                </label>
+                <div className="admin-maintenance-control">
+                  <div className="admin-maintenance-copy">
+                    <strong id="adminMaintenanceLabel">Maintenance mode</strong>
+                    <p id="adminMaintenanceHelp">
+                      Pauses library shelves for non-admins. Save settings to apply the change.
+                    </p>
+                  </div>
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-labelledby="adminMaintenanceLabel"
+                    aria-describedby="adminMaintenanceHelp"
+                    aria-checked={maintenance}
+                    onClick={() => setMaintenance((enabled) => !enabled)}
+                    className="admin-maintenance-switch"
+                  >
+                    <span aria-hidden="true" />
+                  </button>
+                </div>
 
                 <div>
                   <label htmlFor="adminFeatured" className="lbl">
