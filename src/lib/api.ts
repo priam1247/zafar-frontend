@@ -685,23 +685,48 @@ export function warmUpBackend() {
 
 export function retireLegacyServiceWorker() {
   if (typeof window === "undefined" || !("serviceWorker" in navigator)) return;
+  const reloadKey = "zafar_legacy_sw_reload_once";
   try {
-    navigator.serviceWorker.getRegistrations().then((regs) => {
-      regs.forEach((reg) => {
+    navigator.serviceWorker.getRegistrations().then(async (regs) => {
+      const legacyRegistrations = regs.filter((reg) => {
         const workers = [reg.installing, reg.waiting, reg.active];
-        const ours = workers.some(
-          (w) => w && w.scriptURL && w.scriptURL.endsWith("/sw.js"),
+        return workers.some(
+          (worker) => worker?.scriptURL?.endsWith("/sw.js"),
         );
-        if (ours) reg.unregister();
       });
-    });
-    if ("caches" in window) {
-      caches.keys().then((names) => {
-        names.forEach((n) => {
-          if (n.startsWith("zafar-")) caches.delete(n);
+
+      if (legacyRegistrations.length === 0) {
+        try {
+          window.sessionStorage.removeItem(reloadKey);
+        } catch {
+          // Session storage can be disabled.
+        }
+        return;
+      }
+
+      // An old offline worker can return stale HTML while its linked, hashed
+      // CSS has already been retired. Unregister it, then reload once so the
+      // browser fetches a matching current HTML/CSS pair from the network.
+      await Promise.allSettled(
+        legacyRegistrations.map((registration) => registration.unregister()),
+      );
+      try {
+        if (!window.sessionStorage.getItem(reloadKey)) {
+          window.sessionStorage.setItem(reloadKey, "1");
+          window.location.reload();
+        }
+      } catch {
+        // Session storage can be disabled; still unregister the worker above.
+      }
+
+      if ("caches" in window) {
+        caches.keys().then((names) => {
+          names.forEach((name) => {
+            if (name.startsWith("zafar-")) caches.delete(name);
+          });
         });
-      });
-    }
+      }
+    });
   } catch {
     // ignore
   }
