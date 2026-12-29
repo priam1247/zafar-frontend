@@ -108,6 +108,15 @@ test("Next.js static export generates all routes and Cloudflare files in web/", 
       !html.includes("__next_error__"),
       `web/${routeFile} must render real HTML, never a __next_error__ shell`,
     );
+    const stylesheetPaths = [...html.matchAll(/rel="stylesheet" href="([^"]+\.css)"/g)]
+      .map((match) => match[1]);
+    assert.ok(stylesheetPaths.length > 0, `web/${routeFile} must link a stylesheet`);
+    for (const stylesheetPath of stylesheetPaths) {
+      assert.ok(
+        fs.existsSync(path.join(WEB, stylesheetPath.replace(/^\//, ""))),
+        `Missing stylesheet asset ${stylesheetPath} referenced from web/${routeFile}`,
+      );
+    }
   }
 
   for (const cfAsset of [
@@ -486,8 +495,11 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
   );
 
   assert.ok(
-    apiSource.includes("/sw.js") && apiSource.includes("unregister"),
-    "Retires any legacy /sw.js service worker cleanly",
+    apiSource.includes("/sw.js") &&
+      apiSource.includes("unregister") &&
+      apiSource.includes("zafar_legacy_sw_reload_once") &&
+      apiSource.includes("window.location.reload()"),
+    "Retires a stale legacy /sw.js worker and reloads at most once to fetch current assets",
   );
 
   // adminRequest rejects missing token instead of sending empty Bearer header
