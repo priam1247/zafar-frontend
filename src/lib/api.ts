@@ -1110,6 +1110,42 @@ export async function authPostJSON<T = unknown>(
   return parseJsonResponse<T>(res);
 }
 
+/** Authenticated admin request that returns the raw response (multipart/binary use).
+ * This helper deliberately does not retry: callers may use it for non-idempotent
+ * operations where a timeout can happen after the server has already acted.
+ */
+export async function adminFetch(
+  path: string,
+  opts?: {
+    method?: string;
+    body?: BodyInit | null;
+    headers?: HeadersInit;
+    timeout?: number;
+    signal?: AbortSignal;
+  },
+): Promise<Response> {
+  const token = getToken();
+  if (!token) throw new ApiError("Authentication required", { status: 401 });
+  const headers = new Headers(opts?.headers);
+  headers.set("Authorization", `Bearer ${token}`);
+  const res = await apiFetchRaw(
+    path,
+    {
+      method: opts?.method ?? "GET",
+      headers,
+      body: opts?.body,
+      signal: opts?.signal,
+    },
+    opts?.timeout ?? REQUEST_TIMEOUT_MS,
+  );
+  if (res.status === 401) handleUnauthorized();
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw apiErrorFromResponse(res, data);
+  }
+  return res;
+}
+
 export async function adminRequest<T = unknown>(
   path: string,
   opts?: {

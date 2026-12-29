@@ -307,6 +307,24 @@ test("Static preview server serves /, clean paths, and 301-redirects legacy .htm
   assert.equal(missingRes.status, 404);
 });
 
+test("Owner email announcements use authenticated upload, preview, file lookup, and non-retrying send flows", () => {
+  const admin = fs.readFileSync(path.join(SRC, "components/AdminScreen.tsx"), "utf8");
+  const panel = fs.readFileSync(path.join(SRC, "components/OwnerBroadcastPanel.tsx"), "utf8");
+  const api = fs.readFileSync(path.join(SRC, "lib/api.ts"), "utf8");
+
+  assert.ok(admin.includes('adminMe?.role === "owner" && <OwnerBroadcastPanel />'));
+  assert.ok(panel.includes('"/admin/broadcast-image"') && panel.includes('"file"'));
+  assert.ok(panel.includes("URL.createObjectURL") && panel.includes("URL.revokeObjectURL"));
+  assert.ok(panel.includes("/admin/broadcast-image/${encodeURIComponent(String(uploaded.id))}"));
+  assert.ok(panel.includes('"/admin/email-broadcast"') && panel.includes("deferred"));
+  assert.ok(panel.includes("This cannot be undone") && panel.includes("Sending…"));
+  assert.ok(panel.includes("all active users") && /sending again later/i.test(panel));
+  assert.ok(panel.includes("attempts: 1") && panel.includes("timeout: 180_000"));
+  assert.ok(panel.includes("image/png") && panel.includes("MAX_IMAGE_BYTES = 1_000_000"));
+  assert.ok(api.includes("export async function adminFetch") && api.includes("apiErrorFromResponse(res, data)"));
+  assert.ok(!panel.includes("withRetry") && !panel.includes("adminRequest("));
+});
+
 test("PR #64 palette, standalone Primary Papers route, and explicit quota resource labels stay consistent", () => {
   const css = fs.readFileSync(path.join(SRC, "app/globals.css"), "utf8");
   const layout = fs.readFileSync(path.join(SRC, "app/layout.tsx"), "utf8");

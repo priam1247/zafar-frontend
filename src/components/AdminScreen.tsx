@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { AnimatePresence, motion } from "motion/react";
 import { X } from "lucide-react";
 import { AppShell } from "./AppShell";
+import { OwnerBroadcastPanel } from "./OwnerBroadcastPanel";
 import { useToast } from "./ToastProvider";
 import {
   type AdminRole,
@@ -1142,6 +1143,7 @@ export function AdminScreen() {
 
           {/* 4. SITE SETTINGS (`GET / PATCH /admin/settings`) */}
           {activeTab === "settings" && (
+            <>
             <form
               onSubmit={handleSaveSettings}
               className="stack"
@@ -1251,6 +1253,8 @@ export function AdminScreen() {
                 </button>
               </div>
             </form>
+            {adminMe?.role === "owner" && <OwnerBroadcastPanel />}
+            </>
           )}
 
           {/* 5. ROLES & AUDIT */}
