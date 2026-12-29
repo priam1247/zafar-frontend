@@ -405,6 +405,8 @@ test("Mobile viewport and functional audit regressions are guarded", () => {
   assert.ok(css.includes(".settings-name-actions") && css.includes("min-height: 44px"));
   assert.ok(shell.includes('layoutId="mobile-tab-active-pill"') && shell.includes('className="tabbar-active-pill"'));
   assert.ok(css.includes(".tabbar-active-pill") && css.includes("prefers-reduced-motion: reduce"));
+  const tabbarPillRule = css.match(/\.tabbar-active-pill\s*\{([^}]+)\}/)?.[1] ?? "";
+  assert.ok(tabbarPillRule.includes("left: calc(50% - 21px)") && !tabbarPillRule.includes("transform:"));
   assert.ok(css.includes("font-size: 16px") && css.includes(".dash-tabs.scroll button"));
   assert.ok(shelf.includes("urlInitialized") && shelf.includes("window.history.replaceState"));
   assert.ok(shelf.includes("signal: controller.signal"));
