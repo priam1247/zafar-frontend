@@ -479,17 +479,7 @@ export function AppShell({
               aria-label={label}
               className={`tabbar-link tabbar-link-${id}`}
             >
-              {activeTab === id && (
-                <motion.span
-                  layoutId="mobile-tab-active-pill"
-                  className="tabbar-active-pill"
-                  transition={{ type: "spring", stiffness: 520, damping: 38 }}
-                  aria-hidden="true"
-                />
-              )}
-              <span className="tabbar-icon-wrap">
-                <Icon size={19} strokeWidth={1.9} aria-hidden="true" />
-              </span>
+              <Icon size={19} strokeWidth={1.9} aria-hidden="true" />
               <span>{shortLabel}</span>
             </Link>
           ))}

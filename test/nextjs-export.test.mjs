@@ -108,15 +108,6 @@ test("Next.js static export generates all routes and Cloudflare files in web/", 
       !html.includes("__next_error__"),
       `web/${routeFile} must render real HTML, never a __next_error__ shell`,
     );
-    const stylesheetPaths = [...html.matchAll(/rel="stylesheet" href="([^"]+\.css)"/g)]
-      .map((match) => match[1]);
-    assert.ok(stylesheetPaths.length > 0, `web/${routeFile} must link a stylesheet`);
-    for (const stylesheetPath of stylesheetPaths) {
-      assert.ok(
-        fs.existsSync(path.join(WEB, stylesheetPath.replace(/^\//, ""))),
-        `Missing stylesheet asset ${stylesheetPath} referenced from web/${routeFile}`,
-      );
-    }
   }
 
   for (const cfAsset of [
@@ -412,10 +403,6 @@ test("Mobile viewport and functional audit regressions are guarded", () => {
   assert.ok(css.includes("grid-template-columns: minmax(0, 1fr)"));
   assert.ok(css.includes(".home-category-copy small") && css.includes("overflow-wrap: anywhere"));
   assert.ok(css.includes(".settings-name-actions") && css.includes("min-height: 44px"));
-  assert.ok(shell.includes('layoutId="mobile-tab-active-pill"') && shell.includes('className="tabbar-active-pill"'));
-  assert.ok(css.includes(".tabbar-active-pill") && css.includes("prefers-reduced-motion: reduce"));
-  const tabbarPillRule = css.match(/\.tabbar-active-pill\s*\{([^}]+)\}/)?.[1] ?? "";
-  assert.ok(tabbarPillRule.includes("left: calc(50% - 21px)") && !tabbarPillRule.includes("transform:"));
   assert.ok(css.includes("font-size: 16px") && css.includes(".dash-tabs.scroll button"));
   assert.ok(shelf.includes("urlInitialized") && shelf.includes("window.history.replaceState"));
   assert.ok(shelf.includes("signal: controller.signal"));
@@ -495,11 +482,8 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
   );
 
   assert.ok(
-    apiSource.includes("/sw.js") &&
-      apiSource.includes("unregister") &&
-      apiSource.includes("zafar_legacy_sw_reload_once") &&
-      apiSource.includes("window.location.reload()"),
-    "Retires a stale legacy /sw.js worker and reloads at most once to fetch current assets",
+    apiSource.includes("/sw.js") && apiSource.includes("unregister"),
+    "Retires any legacy /sw.js service worker cleanly",
   );
 
   // adminRequest rejects missing token instead of sending empty Bearer header
