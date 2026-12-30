@@ -1,5 +1,7 @@
 # Frontend ↔ backend alignment
 
+> **Superseded (2026-12-30):** backend PR #99 removed the Google Drive path entirely — the library is Drime-only. `drive_service.py`, the `?source=` filter, and the `GOOGLE_SERVICE_ACCOUNT_JSON` / `DOWNLOAD_PROXY_BASE_URL` / `DRIVE_*` config are deleted; `DRIME_PROXY_BASE_URL` is now required on Koyeb. The `/drive/*` URL prefix and Google *sign-in* remain. Live contract: `docs/deploy-cloudflare-koyeb.md`. Kept below as a historical record.
+
 Read from `priam1247/zafar-backend` @ `708bf30` (API 0.2.0) and from the deployed
 `/openapi.json`. This is the list of changes the **frontend** needs so that what
 it sends, expects and promises matches what the backend actually does. No code

@@ -1,7 +1,8 @@
 /**
  * Study Malawi API & Session Client
  * Speaks the exact production FastAPI contract on Koyeb (`zafar-backend`) and
- * signed Cloudflare Worker download proxy (`download-proxy`).
+ * the signed Drime download proxy (`/dl/drime/…`, Cloudflare Worker to the
+ * panel). The library is Drime-only; the `/drive/*` URL prefix is kept.
  *
  * Compatible with Cloudflare Pages static export (`output: "export"`):
  *  - Direct CORS calls to `API_BASE_URL` (only `?api=` on localhost overrides it)
@@ -99,13 +100,28 @@ export type AdminWhoami = {
   role?: AdminRole | null;
 };
 
+/**
+ * `GET /drive/health` (Drime-only since backend PR #99). `missing_sections`
+ * holds section keys (`papers`, `primary`, `books`, `notes`,
+ * `marking-keys`), not folder names. `sources.drime` carries the fuller
+ * per-section counts for diagnosability.
+ */
 export type DriveHealth = {
   connected: boolean;
   top_level_items_count?: number;
   folders_count?: number;
   sections_found?: number;
   sections_expected?: number;
+  /** Section keys, e.g. `["primary", "notes"]`. */
   missing_sections?: string[];
+  sources?: {
+    drime?: {
+      configured?: boolean;
+      connected?: boolean | null;
+      counts_by_section?: Record<string, number | null>;
+      root_folders?: string[];
+    };
+  };
 };
 
 export type UserProfileOut = {
@@ -500,9 +516,9 @@ export function safeMessage(err: unknown, fallback: string): string {
 export function isDailyLimitError(err: unknown): boolean {
   if (!(err instanceof ApiError) || err.status !== 429) return false;
   if (err.code === "limit_reached") return true;
-  // The Cloudflare download proxy forwards the backend's X-Error-Code header,
-  // but its CORS policy does not expose it to browser JS. Its JSON body still
-  // says "Daily download limit reached", so recognise that text too.
+  // The Drime download proxy/panel forwards the backend's X-Error-Code
+  // header, but its CORS policy does not expose it to browser JS. Its JSON
+  // body still says "Daily download limit reached", so recognise that text too.
   return /daily (?:download )?limit reached/i.test(err.message || "");
 }
 

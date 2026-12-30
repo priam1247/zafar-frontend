@@ -402,7 +402,8 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       : "All daily download allowances are used for today — everything refills at 02:00 Malawi time.";
   }, [quotaRaw, quotaBadge, quotaSection]);
 
-  // Tickets are free; the proxy claims the allowance when the browser starts the transfer.
+  // Tickets are free; the download panel claims the allowance when the
+  // browser actually requests the first bytes through the signed Drime URL.
   async function handleDownload(doc: DriveDoc) {
     if (downloadBusy) {
       showToast("One download at a time — finishing the current file first.");
@@ -440,7 +441,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
           ? ticket.url
           : `${getApiBaseUrl()}${ticket.url.startsWith("/") ? "" : "/"}${ticket.url}`;
 
-      // Demo mode has no Cloudflare proxy, so simulate its claim before saving the sample PDF.
+      // Demo mode has no download panel, so simulate its claim before saving the sample PDF.
       if (isDemoMode()) {
         const claim = await authPostJSON<{ quota?: QuotaResponse }>(
           `/drive/claim/${encodeURIComponent(String(ticket.download_id))}`,
@@ -477,7 +478,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       if (err instanceof ApiError && err.status === 429) {
         void refreshQuota();
         const daily = isDailyLimitError(err);
-        // The Worker's CORS policy does not expose Retry-After, so fall back
+        // The download proxy's CORS policy does not expose Retry-After, so fall back
         // to the known reset time (02:00 Malawi time / UTC midnight).
         const retryAfter = err.retryAfter ?? (daily ? secondsUntilUtcMidnight() : undefined);
         const wait = waitPhrase(retryAfter);

@@ -194,7 +194,7 @@ const BUCKET: Record<string, string> = {
 };
 
 /**
- * Mirrors the exact sorted `troy website` Google Drive hierarchy:
+ * Mirrors the exact sorted Drime library hierarchy:
  *  - `Past Papers`: `MSCE Maneb`, `MSCE Mock`, `JCE Maneb`, `JCE Mock`
  *  - `Primary`: `PSLC Maneb` + loose root PDF (`category: null`)
  *  - `Books`: `Form 1`, `Form 2`, `Form 3`, `Form 4` + loose root PDFs (`category: null`)
@@ -554,7 +554,7 @@ export async function handleDemoRequest(
       "data:application/pdf;base64," +
       (typeof btoa === "function" ? btoa(pdfBytes) : "");
     return jsonResponse(200, {
-      // Ticket creation is free. The demo simulates the proxy's claim separately.
+      // Ticket creation is free. The demo simulates the panel's claim separately.
       download_id: `demo-${bucket}-${Date.now()}-${Math.random().toString(36).slice(2)}`,
       url: dataUri,
       expires_in: 86400,
