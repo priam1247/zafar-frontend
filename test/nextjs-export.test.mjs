@@ -588,7 +588,7 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
     "AdminScreen Operations surfaces GET /drive/health 5-section status",
   );
 
-  // Sorted Drive structure (`troy website`) + new backend auth/session contract checks
+  // Sorted library structure (Drime) + new backend auth/session contract checks
   assert.ok(
     apiSource.includes("/auth/logout") &&
       apiSource.includes("/auth/refresh") &&
@@ -596,7 +596,7 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
       apiSource.includes("/auth/name") &&
       apiSource.includes("/drive/health") &&
       apiSource.includes("BCRYPT_MAX_PASSWORD_BYTES"),
-    "api.ts wires logout, refresh, profile sync, display-name update, drive health, and 72-byte password guard",
+    "api.ts wires logout, refresh, profile sync, display-name update, library health, and 72-byte password guard",
   );
   assert.ok(
     !shelfSource.includes("openReportDialog") &&
@@ -630,7 +630,7 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
   ]) {
     assert.ok(
       demoSource.includes(folder),
-      `demo.ts mirrors sorted Drive subfolder '${folder}'`,
+      `demo.ts mirrors sorted library subfolder '${folder}'`,
     );
   }
 

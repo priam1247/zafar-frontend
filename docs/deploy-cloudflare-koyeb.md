@@ -1,12 +1,12 @@
 # Deploying: Cloudflare for the Site, Koyeb for the API
 
-Two hosts, two halves, one contract. This runbook covers how the Next.js 16 static export on Cloudflare Workers (`zafar-frontend`) connects to the FastAPI backend on Koyeb (`zafar-backend`) and the signed Google Drive download proxy (`download-proxy`).
+Two hosts, two halves, one contract. This runbook covers how the Next.js 16 static export on Cloudflare Workers (`zafar-frontend`) connects to the FastAPI backend on Koyeb (`zafar-backend`) and the signed Drime download proxy (`download-proxy`). The library is Drime-only since backend PR #99 (the Google Drive path was deleted); the API's `/drive/*` URL prefix is kept.
 
 | Component | Host | Serves |
 | :--- | :--- | :--- |
 | **Frontend** | Cloudflare Worker `zafar-frontend` (`https://studymw.netlibrary.dpdns.org`) | Pre-rendered static bundle in `./web` (`wrangler.jsonc`) |
 | **Backend API** | Koyeb (`https://bloody-brigitta-ahzafar-de9b1709.koyeb.app`) | `/auth/*`, `/drive/*`, `/requests`, `/site-config`, `/admin/*`, `/health` |
-| **Download Proxy** | Cloudflare Worker `download-proxy` (`worker.js`) | Short-lived HMAC-signed Google Drive file streams |
+| **Download Proxy** | Cloudflare Worker `download-proxy` (`worker.js`) | Proxies short-lived HMAC-signed `/dl/drime/…` links to the Drime panel, which serves the bytes and claims the allowance |
 
 ---
 
@@ -34,6 +34,10 @@ ALLOWED_ORIGINS=https://studymw.netlibrary.dpdns.org
 ```
 
 (Exact origin, including `https://`, with no trailing slash.)
+
+Koyeb must also set `DRIME_PROXY_BASE_URL` — required at startup since backend PR #99 deleted the Google Drive path. The old backend variables (`GOOGLE_SERVICE_ACCOUNT_JSON`, `DOWNLOAD_PROXY_BASE_URL`, and the `DRIVE_*` set) are gone and can be deleted from Koyeb.
+
+Redeploy the download Worker from `zafar-backend`'s `cloudflare-worker/download-proxy/worker.js` whenever the backend changes the signed-URL scheme: it now needs only `PANEL_BASE_URL` + `ALLOWED_ORIGINS` (`GOOGLE_SERVICE_ACCOUNT_JSON` / `DL_SECRET` / `CLAIM_URL` are no longer used by it).
 
 ---
 
@@ -74,4 +78,4 @@ curl -sI https://studymw.netlibrary.dpdns.org/register.html | head -n 5
 
 - **Keep Cloudflare Rocket Loader OFF:** Rocket Loader rewrites script execution order and can interfere with Google Identity Services and React hydration.
 - **Edge Headers & Redirects:** `public/_headers` and `public/_redirects` are copied into `web/` during `npm run build:next` and enforced automatically by Cloudflare Workers Static Assets (`no-cache` on HTML routes, `immutable` 1-year cache on `/_next/static/*`, `noindex` + `DENY` framing on `/admin`).
-- **Koyeb Cold Starts & Timeouts:** Free/eco Koyeb instances sleep when idle. `ToastProvider.tsx` sends a non-blocking `/health` warm-up ping once per session, and `src/lib/api.ts` uses tiered timeouts (`15s` standard requests, `45s` + automatic retry for `/drive/papers` and `/drive/categories`, `60s` download ticket, `90s` file stream) so cold Google Drive tree walks succeed without premature aborts.
+- **Koyeb Cold Starts & Timeouts:** Free/eco Koyeb instances sleep when idle. `ToastProvider.tsx` sends a non-blocking `/health` warm-up ping once per session, and `src/lib/api.ts` uses tiered timeouts (`15s` standard requests, `45s` + automatic retry for `/drive/papers` and `/drive/categories`, `60s` download ticket, `90s` file stream) so cold Drime library listings succeed without premature aborts.

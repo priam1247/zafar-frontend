@@ -1,5 +1,7 @@
 # Prompt for the backend agent — 2026-11-09
 
+> **Superseded (2026-12-30):** backend PR #99 removed the Google Drive path entirely — the library is Drime-only, so Drive-era tasks below (e.g. `drive_service.py` tree-walk notes) no longer apply. Live contract: `docs/deploy-cloudflare-koyeb.md`.
+
 Copy everything under the line into the backend session. It is written to be
 done top to bottom: task 1 is the only one that can cost a student downloads
 they were promised, the rest are safety and honesty.

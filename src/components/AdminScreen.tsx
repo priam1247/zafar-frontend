@@ -54,6 +54,15 @@ const ROLE_NAMES: Record<AdminRole, string> = {
   viewer: "Viewer",
 };
 
+/** `GET /drive/health` reports missing sections by key (Drime-only API). */
+const SECTION_LABELS: Record<string, string> = {
+  papers: "Past Papers",
+  primary: "Primary",
+  books: "Books",
+  notes: "Notes",
+  "marking-keys": "Marking Keys",
+};
+
 const CONFLICT_MESSAGES: Record<string, string> = {
   owner_mfa_not_enrolled:
     "That account needs an authenticator enrolled first. Run the owner bootstrap CLI (--enroll), then set the role again.",
@@ -1196,7 +1205,7 @@ export function AdminScreen() {
                     rows={3}
                     value={featuredText}
                     onChange={(e) => setFeaturedText(e.target.value)}
-                    placeholder="One Google Drive file ID per line"
+                    placeholder="One Drime file ID per line"
                     className="inp"
                     style={{
                       borderRadius: 10,
@@ -1346,7 +1355,7 @@ export function AdminScreen() {
 
                 {driveHealth && (
                   <div className="kpi">
-                    <p className="k-label">Google Drive Library</p>
+                    <p className="k-label">Drime Library</p>
                     <p className="k-value" style={{ fontSize: 20 }}>
                       {!driveHealth.connected
                         ? "Disconnected"
@@ -1357,11 +1366,13 @@ export function AdminScreen() {
                     </p>
                     <p className="k-sub">
                       {!driveHealth.connected
-                        ? "Check GOOGLE_DRIVE_FOLDER_ID & credentials"
+                        ? "Check the backend Drime settings & credentials"
                         : driveHealth.missing_sections &&
                             driveHealth.missing_sections.length > 0
-                          ? `Missing: ${driveHealth.missing_sections.join(", ")}`
-                          : "All 5 section folders verified"}
+                          ? `Missing shelves: ${driveHealth.missing_sections
+                              .map((s) => SECTION_LABELS[s] ?? s)
+                              .join(", ")}`
+                          : "All 5 shelves verified"}
                     </p>
                   </div>
                 )}

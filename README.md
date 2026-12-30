@@ -25,10 +25,10 @@
 ## Key Features
 
 - **Modern Auth Flow** — Email & password sign-in, Google Identity Services (`Continue with Google` ID-token exchange), 6-digit OTP email verification with paste & auto-submit, password recovery, automatic TOTP 2FA challenge for owner accounts, silent 12h session renewal (`POST /auth/refresh`), and server-side token revocation on sign-out (`POST /auth/logout`).
-- **Sorted Five-Section Drive Catalogue** — Connected to the sorted `troy website` Google Drive hierarchy across **Past Papers** (`MSCE Maneb`, `MSCE Mock`, `JCE Maneb`, `JCE Mock`), **Primary** (`PSLC Maneb`), **Books** (`Form 1`–`Form 4`), **Notes** (15 subject folders), and **Marking Keys** (`MSCE Maneb`, `MK MSCE Mock`, `MK JCE`, `JCE Mock Exams`), with instant search, subfolder filter pills, and `X-Total-Count` totals.
-- **Honest Daily Allowances** — Server-backed per-section limits (`GET /auth/quota`) that reset nightly at **02:00 Malawi time (`00:00 UTC`)**. Files are fetched through the signed proxy and saved only after the response is validated, so a `429`/`403`/`502` shows the server's real message instead of saving an error page; the allowance is claimed when a transfer starts and retries on the same ticket are idempotent.
+- **Sorted Five-Section Library Catalogue** — Connected to the sorted Drime library hierarchy across **Past Papers** (`MSCE Maneb`, `MSCE Mock`, `JCE Maneb`, `JCE Mock`), **Primary** (`PSLC Maneb`), **Books** (`Form 1`–`Form 4`), **Notes** (15 subject folders), and **Marking Keys** (`MSCE Maneb`, `MK MSCE Mock`, `MK JCE`, `JCE Mock Exams`), with instant search, subfolder filter pills, and `X-Total-Count` totals.
+- **Honest Daily Allowances** — Server-backed per-section limits (`GET /auth/quota`) that reset nightly at **02:00 Malawi time (`00:00 UTC`)**. Files are fetched through signed Drime download links and saved only after the response is validated, so a `429`/`403`/`502` shows the server's real message instead of saving an error page; the allowance is claimed when a transfer starts and retries on the same ticket are idempotent.
 - **Account & Support** — Editable display name (`PATCH /auth/name`), local device download history scoped per account (`Settings`), live daily-limit table (`Help & FAQ`), and a missing-paper request form (`POST /requests`).
-- **Role-Gated Admin Portal (`/admin`)** — Phone-first operational console for `owner`, `editor`, and `viewer` roles covering Overview KPIs, User & Role Management, Moderation Queues, Site Announcements/Maintenance, Security Audit Logs, Google Drive library health (`GET /drive/health`), and Signed CSV Exports.
+- **Role-Gated Admin Portal (`/admin`)** — Phone-first operational console for `owner`, `editor`, and `viewer` roles covering Overview KPIs, User & Role Management, Moderation Queues, Site Announcements/Maintenance, Security Audit Logs, Drime library health (`GET /drive/health`), and Signed CSV Exports.
 - **Zero-Backend Preview Mode (`?demo=1`)** — Walk every auth screen, library shelf, quota state, and admin tab locally without credentials or network access. Preview mode is gated to `localhost`/`127.0.0.1` and `.e2b.app` preview hosts; on any other domain `?demo=1` is ignored and leftover demo tokens are purged, so real students never see fake data.
 
 ---
@@ -40,7 +40,7 @@
 | **Frontend** | Next.js 16 (App Router, `output: "export"`), React 19, TypeScript 5.9 | Pre-rendered static HTML/CSS/JS exported into `web/` |
 | **Styling & Motion** | Tailwind CSS v4, Motion (`motion/react`), self-hosted Bricolage Grotesque + Public Sans | Flat Study Malawi system: froth canvas (`#f8fcff`), blaqua ink (`#013330`), aquatic accent (`#1cb5b0`), no gradients or shadows, label-over-input fields |
 | **Edge Hosting** | Cloudflare Workers Static Assets (`wrangler.jsonc` → `./web`) | Serves `https://studymw.netlibrary.dpdns.org` with `_headers` & `_redirects` |
-| **Download Streamer** | Separate `download-proxy` Cloudflare Worker (`worker.js`, its own repo) | Verifies short-lived HMAC tickets and streams Google Drive files |
+| **Download Streamer** | Separate `download-proxy` Cloudflare Worker (`worker.js`, its own repo) | Proxies short-lived HMAC-signed `/dl/drime/…` links to the Drime panel, which serves the bytes and claims the allowance |
 | **Backend API** | FastAPI on Koyeb | Auth, OTP verification, Google token verification, quotas, catalogue & admin routes |
 
 ---

@@ -72,7 +72,7 @@ it happens.
 | Signups per day | `users.created_at` |
 | Sign-in method | a `signup_method` column written at register (`email`) and at `/auth/google` (`google`) |
 | Last active | `users.last_active_at`, touched by `get_current_user` (one small UPDATE, not on every request — once a minute per user is enough) |
-| Downloads / failures | the existing download rows and `/drive/confirm` — a download with no confirm within the timeout is a failure. If only successes are recorded today, add `downloads.failed` deliberately rather than deriving it from logs |
+| Downloads / failures | the existing download rows and `/drive/claim/{token}` — a ticket never claimed (no bytes requested) charged nothing and is not a download. If only successes are recorded today, add `downloads.failed` deliberately rather than deriving it from logs |
 | Top files | count by file id |
 | Top subjects | the subject parsed from the file name/folder, or a `subject` column |
 | Zero-result searches | `search_log(q, results, at)` written by `/drive/papers` when it answers an empty list — **this is the one that tells you what to upload next**, so it is worth the table |
