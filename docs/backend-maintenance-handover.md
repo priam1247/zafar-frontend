@@ -371,6 +371,7 @@ again.
 
 ## Related internal docs
 
+- [`backend-must-do-maintenance.md`](backend-must-do-maintenance.md) — the frozen, non-negotiable 50-item backend checklist with failure modes and an acceptance run.
 - [`maintenance-page-design.md`](maintenance-page-design.md) — frontend page layout, decision flow, file map.
 - [`maintenance-design-diagram.svg`](maintenance-design-diagram.svg) — drawn wireframe + flow.
 - [`admin-portal.md`](admin-portal.md) — full `/admin/*` contract, roles, audit, TOTP.
