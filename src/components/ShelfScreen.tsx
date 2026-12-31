@@ -26,7 +26,6 @@ import {
 } from "@/lib/api";
 import { isDemoMode } from "@/lib/demo-host";
 import { usePreviewHref } from "@/lib/navigation";
-import { ReportFileDialog } from "./ReportFileDialog";
 import {
   cn,
   formatSize,
@@ -152,9 +151,9 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
   const [nextOffset, setNextOffset] = useState(0);
-  const [reportDoc, setReportDoc] = useState<DriveDoc | null>(null);
 
   const [quotaRaw, setQuotaRaw] = useState<QuotaResponse | null>(null);
+  const [quotaUnavailable, setQuotaUnavailable] = useState(false);
   const [quotaBadge, setQuotaBadge] = useState<QuotaBadgeState>(null);
   const [featuredIds, setFeaturedIds] = useState<Set<string>>(new Set());
   const [downloadBusy, setDownloadBusy] = useState(false);
@@ -165,10 +164,12 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
   const loadSeqRef = useRef(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const downloadControllerRef = useRef<AbortController | null>(null);
+  const quotaTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(
     () => () => {
       downloadControllerRef.current?.abort();
+      quotaTimersRef.current.forEach(clearTimeout);
     },
     [],
   );
@@ -253,8 +254,10 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
     try {
       const q = await authGet<QuotaResponse>("/auth/quota");
       applyQuota(q);
+      setQuotaUnavailable(false);
       return q;
     } catch {
+      setQuotaUnavailable(true);
       return null;
     }
   }, [applyQuota]);
@@ -342,7 +345,25 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
         );
         if (seq !== loadSeqRef.current) return;
 
-        const batch = Array.isArray(res.data) ? res.data : [];
+        if (!Array.isArray(res.data)) {
+          // A successful but wrong-shaped response is not an empty library.
+          const msg = "The library returned an unexpected response. Try again shortly.";
+          if (append) setLoadMoreError(msg);
+          else setErrorMsg(msg);
+          return;
+        }
+        const batch = res.data.filter(
+          (d): d is DriveDoc =>
+            !!d &&
+            (typeof d.id === "string" || typeof d.id === "number") &&
+            typeof d.name === "string",
+        );
+        if (res.data.length > 0 && batch.length === 0) {
+          const msg = "The library returned an unexpected response. Try again shortly.";
+          if (append) setLoadMoreError(msg);
+          else setErrorMsg(msg);
+          return;
+        }
         setItems((prev) => {
           if (!append) return batch;
           const seen = new Set(prev.map((d) => d.id));
@@ -496,9 +517,21 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
         name: filename,
         category: doc.category || "",
         section: activeSection,
+        url: resolvedUrl,
       });
-      showToast(`Download requested: ${cleanDisplayTitle(doc.name)} — check your browser's downloads`);
-      void refreshQuota();
+      // A ticket is not a transfer. The panel claims allowance only when the
+      // browser asks for the first bytes, so say "requested" and re-read the
+      // counter after the claim has had time to land.
+      showToast(
+        `Download requested (not confirmed): ${cleanDisplayTitle(doc.name)} — check your browser's downloads. If nothing arrives, use Resume in Settings.`,
+      );
+      for (const delay of [0, 2500, 8000]) {
+        const timer = setTimeout(() => {
+          quotaTimersRef.current = quotaTimersRef.current.filter((t) => t !== timer);
+          void refreshQuota();
+        }, delay);
+        quotaTimersRef.current.push(timer);
+      }
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) {
         void refreshQuota();
@@ -543,6 +576,11 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       subtitle={meta.subtitle}
       quotaBadge={quotaBadge}
     >
+      {quotaUnavailable && (
+        <div role="status" className="mb-4 rounded-2xl border border-amber-200 bg-amber-50 px-4 py-3 text-xs text-amber-950">
+          Today&apos;s allowance could not be refreshed. The number shown may be out of date.
+        </div>
+      )}
       {/* Honest Exhausted-Bucket Notice */}
       {quotaBadge && quotaBadge.left <= 0 && (
         <div
@@ -840,16 +878,8 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
                 </div>
 
                 <div className="flex items-center justify-between gap-3 border-t border-line/70 pt-2.5">
-                  <span className="inline-flex items-center gap-2 text-xs font-medium text-neutral-500">
-                    <span>{sizeLabel ? `${sizeLabel} · PDF` : "PDF"}</span>
-                    <button
-                      type="button"
-                      onClick={() => setReportDoc(doc)}
-                      aria-label={`Report a problem with ${cleanDisplayTitle(doc.name)}`}
-                      className="rounded-full px-2 py-0.5 text-[11px] font-semibold text-neutral-600 underline decoration-neutral-400 underline-offset-2 transition hover:text-brand-900"
-                    >
-                      Report
-                    </button>
+                  <span className="text-xs font-medium text-neutral-500">
+                    {sizeLabel ? `${sizeLabel} · PDF` : "PDF"}
                   </span>
 
                   <button
@@ -906,8 +936,6 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
           })}
         </div>
       )}
-
-      <ReportFileDialog doc={reportDoc} onClose={() => setReportDoc(null)} />
 
       {/* Load More Pagination — a failed later page keeps the loaded list. */}
       {!loading && !errorMsg && (hasMore || loadMoreError) && (

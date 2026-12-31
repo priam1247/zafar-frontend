@@ -10,6 +10,7 @@ import { test, before, after } from "node:test";
 
 import {
   displayNameError,
+  normalizeDisplayName,
   loginIdentifierError,
   passwordError,
   signupEmailError,
@@ -59,10 +60,14 @@ test("password rules are byte-based and identical on sign-up and reset", () => {
   assert.equal(utf8ByteLength("é".repeat(40)), 80);
 });
 
-test("display name is validated as a name, never as a login credential", () => {
-  assert.equal(displayNameError("ab"), "Display name must be at least 3 characters");
-  assert.equal(displayNameError("cool kid"), "Only letters, numbers, and underscores");
-  assert.equal(displayNameError("cool_kid"), undefined);
+test("one normalized display-name rule for sign-up and Settings (AU10)", () => {
+  assert.equal(normalizeDisplayName("  Cool   Kid  "), "Cool Kid");
+  assert.equal(displayNameError("   "), "Enter a display name");
+  assert.equal(displayNameError("cool kid"), undefined, "spaces are a name, not a username");
+  assert.equal(displayNameError("Chikondi Phiri"), undefined, "Unicode and spaces are fine");
+  assert.equal(displayNameError("ab"), undefined, "backend allows 1-100 characters");
+  assert.equal(displayNameError("x".repeat(101)), "Display name must be at most 100 characters");
+  assert.equal(displayNameError("cool\u0000kid"), "Display name contains unsupported characters");
 });
 
 test("limit inputs reject fractions/negatives and never silently drop", () => {

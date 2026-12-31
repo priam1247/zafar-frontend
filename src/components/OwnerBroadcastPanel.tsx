@@ -64,7 +64,7 @@ function sendErrorText(error: unknown): string {
     error instanceof ApiError && error.message
       ? ` (${error.message})`
       : "";
-  return `We can't confirm whether this send finished${detail}. Do not resend yet: the server may already have emailed recipients. Check the broadcast status first, and only allow another send if you are sure.`;
+  return `We can't confirm whether this send finished${detail}. Do not resend yet: the server may already have emailed recipients. There is no status page to check — confirm with your team before allowing another send, or everyone may be emailed twice.`;
 }
 
 function fileLabel(file: BroadcastFile): string {

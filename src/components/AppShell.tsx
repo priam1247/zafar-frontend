@@ -37,6 +37,7 @@ import {
 } from "@/lib/api";
 import { isDemoMode } from "@/lib/demo-host";
 import { useFocusTrap } from "@/lib/use-focus-trap";
+import { useToast } from "./ToastProvider";
 import { Logo } from "./Logo";
 
 let sessionBootstrapped = false;
@@ -149,6 +150,7 @@ export function AppShell({
   const [confirmLogout, setConfirmLogout] = useState(false);
   const [quotaModalOpen, setQuotaModalOpen] = useState(false);
 
+  const { showToast } = useToast();
   const quotaTrapRef = useFocusTrap(Boolean(quotaModalOpen && quotaBadge));
   const drawerTrapRef = useFocusTrap(drawerOpen);
   const logoutTrapRef = useFocusTrap(confirmLogout);
@@ -296,7 +298,13 @@ export function AppShell({
     resetAppShellSessionCache();
     setIsAdmin(false);
     setSiteConfig(null);
-    signOut();
+    void signOut().then((outcome) => {
+      showToast(
+        outcome === "confirmed"
+          ? "Signed out here and on your other devices."
+          : "Signed out on this device. Other devices may still be signed in — sign out again when you're online.",
+      );
+    });
     setConfirmLogout(false);
     setDrawerOpen(false);
     router.replace("/login?switch=1");

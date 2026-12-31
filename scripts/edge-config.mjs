@@ -111,10 +111,10 @@ const HEADER_RULES = [
     ],
   },
   { pattern: "/*.html", lines: ["Cache-Control: no-cache"] },
-  ...ROUTES.filter((r) => r !== "/404").map((r) => ({
-    pattern: r,
-    lines: ["Cache-Control: no-cache"],
-  })),
+  ...ROUTES.filter((r) => r !== "/404").flatMap((r) => [
+    { pattern: r, lines: ["Cache-Control: no-cache"] },
+    ...(r === "/" ? [] : [{ pattern: `${r}/`, lines: ["Cache-Control: no-cache"] }]),
+  ]),
   { pattern: "/_next/static/*", lines: ["Cache-Control: public, max-age=31536000, immutable"] },
   { pattern: "/favicon.ico", lines: ["Cache-Control: public, max-age=86400"] },
   { pattern: "/hero.webp", lines: ["Cache-Control: public, max-age=86400"] },

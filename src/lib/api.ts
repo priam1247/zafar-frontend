@@ -12,6 +12,7 @@
  */
 
 import { clearDemoSession, isDemoToken } from "./demo-host";
+import { clearPendingAuth } from "./pending-auth";
 import { waitPhrase } from "./utils";
 
 export const DEFAULT_API_BASE_URL =
@@ -136,6 +137,8 @@ export type RecentDownload = {
   category: string;
   section: string;
   at: string;
+  /** Short-lived signed link so an interrupted transfer can be resumed. */
+  resumeUrl?: string;
 };
 
 export class ApiError extends Error {
@@ -171,6 +174,8 @@ export class ApiError extends Error {
 const TOKEN_KEY = "zafar_token";
 const ME_KEY = "zafar_me";
 const RECENT_DOWNLOADS_KEY = "zafar_recent_downloads";
+// Signed links are only useful for a short window; never keep one indefinitely.
+export const RESUME_LINK_TTL_MS = 15 * 60 * 1000;
 const RECENT_DOWNLOADS_MAX = 40;
 const SITE_CONFIG_KEY = "zafar_site_config";
 const SITE_CONFIG_TTL_MS = 60000;
@@ -255,31 +260,35 @@ export function clearToken() {
     window.localStorage.removeItem(TOKEN_KEY);
     window.sessionStorage.removeItem(TOKEN_KEY);
     window.localStorage.removeItem(ME_KEY);
+    window.sessionStorage.removeItem(ME_KEY);
   } catch {
     // ignore
   }
 }
 
-export function signOut() {
+export async function signOut(): Promise<"confirmed" | "local-only"> {
   // Invalidate any in-flight token refresh so it cannot restore a session.
   sessionGeneration += 1;
   const tok = getToken();
-  // Fire-and-forget server-side revocation (`POST /auth/logout` bumps
-  // `tokens_valid_from` so every pre-existing token on shared devices dies).
-  if (tok && !isDemoToken(tok)) {
-    fetchWithTimeout(
-      `${getApiBaseUrl()}/auth/logout`,
-      {
-        method: "POST",
-        headers: { Authorization: `Bearer ${tok}` },
-      },
-      5000,
-    ).catch(() => {});
-  }
+  // Local state is cleared immediately (works offline). A successful
+  // `POST /auth/logout` also bumps `tokens_valid_from`, revoking older sessions
+  // on other devices; until it resolves only this device is signed out (AU08).
+  const revocation = tok && !isDemoToken(tok)
+    ? fetchWithTimeout(
+        `${getApiBaseUrl()}/auth/logout`,
+        {
+          method: "POST",
+          headers: { Authorization: `Bearer ${tok}` },
+        },
+        5000,
+      ).then((res) => res.ok)
+      .catch(() => false)
+    : Promise.resolve(false);
   clearToken();
+  clearPendingAuth();
   profileCache = null;
   adminWhoamiInflight = null;
-  if (typeof window === "undefined") return;
+  if (typeof window === "undefined") return "local-only";
   try {
     window.sessionStorage.removeItem("zafar_admin_role");
     window.sessionStorage.removeItem(ADMIN_WHOAMI_KEY);
@@ -287,6 +296,7 @@ export function signOut() {
   } catch {
     // ignore
   }
+  return (await revocation) ? "confirmed" : "local-only";
 }
 
 export function forgetAdminHint() {
@@ -305,10 +315,23 @@ export type MeInfo = {
   name?: string;
 };
 
-export function getMe(): MeInfo {
-  if (typeof window === "undefined") return {};
+/** Where the profile lives mirrors where the token lives (AU07). */
+function meStorage(): Storage | null {
+  if (typeof window === "undefined") return null;
   try {
-    return JSON.parse(window.localStorage.getItem(ME_KEY) || "{}") || {};
+    return window.sessionStorage.getItem(TOKEN_KEY)
+      ? window.sessionStorage
+      : window.localStorage;
+  } catch {
+    return null;
+  }
+}
+
+export function getMe(): MeInfo {
+  const storage = meStorage();
+  if (!storage) return {};
+  try {
+    return JSON.parse(storage.getItem(ME_KEY) || "{}") || {};
   } catch {
     return {};
   }
@@ -321,8 +344,15 @@ export function setMe(info: MeInfo) {
     email: info.email || current.email || "",
     name: info.name || current.name || "",
   };
+  const storage = meStorage();
+  if (!storage) return;
   try {
-    window.localStorage.setItem(ME_KEY, JSON.stringify(next));
+    // Remove any profile left in the other storage by a previous session type.
+    const other = storage === window.localStorage
+      ? window.sessionStorage
+      : window.localStorage;
+    other.removeItem(ME_KEY);
+    storage.setItem(ME_KEY, JSON.stringify(next));
   } catch {
     // ignore
   }
@@ -413,9 +443,23 @@ export function getRecentDownloads(limit?: number): RecentDownload[] {
   const scopedKey = `${RECENT_DOWNLOADS_KEY}_${currentUserSuffix()}`;
   migrateLegacyKey(RECENT_DOWNLOADS_KEY, scopedKey);
   let list: RecentDownload[] = [];
+  let dirty = false;
   try {
     const parsed = JSON.parse(window.localStorage.getItem(scopedKey) || "[]");
-    if (Array.isArray(parsed)) list = parsed;
+    if (Array.isArray(parsed)) {
+      list = parsed.map((item: RecentDownload) => {
+        if (!item?.resumeUrl) return item;
+        const age = Date.now() - Date.parse(item.at);
+        if (!Number.isFinite(age) || age < 0 || age > RESUME_LINK_TTL_MS) {
+          dirty = true;
+          const cleaned: RecentDownload = { ...item };
+          delete cleaned.resumeUrl;
+          return cleaned;
+        }
+        return item;
+      });
+      if (dirty) window.localStorage.setItem(scopedKey, JSON.stringify(list));
+    }
   } catch {
     list = [];
   }
@@ -427,6 +471,7 @@ export function recordDownload(item: {
   name: string;
   category?: string;
   section?: string;
+  url?: string;
 }) {
   if (typeof window === "undefined") return;
   try {
@@ -438,6 +483,7 @@ export function recordDownload(item: {
       category: item.category || "",
       section: item.section || "",
       at: new Date().toISOString(),
+      ...(item.url ? { resumeUrl: item.url } : {}),
     });
     const trimmed = filtered.slice(0, RECENT_DOWNLOADS_MAX);
     window.localStorage.setItem(
@@ -914,16 +960,25 @@ async function fetchProfile(tok: string): Promise<UserProfileOut | null> {
     if (res.status === 401) {
       handleUnauthorized();
     }
-    if (res.status !== 200) return null;
+    if (res.status !== 200) {
+      if (getToken() === tok) profileCache = null;
+      return null;
+    }
     const profile = await parseJsonResponse<UserProfileOut>(res);
     if (profile) {
-      setMe({
-        email: profile.email || "",
-        name: profile.name || "",
-      });
+      // Ignore a late response from a session that has since changed.
+      if (getToken() === tok) {
+        setMe({
+          email: profile.email || "",
+          name: profile.name || "",
+        });
+      }
+    } else if (getToken() === tok) {
+      profileCache = null;
     }
     return profile;
   } catch {
+    if (getToken() === tok) profileCache = null;
     return null;
   }
 }
@@ -949,6 +1004,10 @@ export async function updateDisplayName(name: string): Promise<UserProfileOut> {
     name: updated.name || name.trim(),
     email: updated.email || "",
   });
+  // A rename must not leave Home reading the old cached greeting (AU06).
+  profileCache = token
+    ? { token, promise: Promise.resolve(updated) }
+    : null;
   return updated;
 }
 

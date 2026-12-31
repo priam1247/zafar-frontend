@@ -17,40 +17,79 @@
 /login
   Cache-Control: no-cache
 
+/login/
+  Cache-Control: no-cache
+
 /signup
+  Cache-Control: no-cache
+
+/signup/
   Cache-Control: no-cache
 
 /verify
   Cache-Control: no-cache
 
+/verify/
+  Cache-Control: no-cache
+
 /forgot-password
+  Cache-Control: no-cache
+
+/forgot-password/
   Cache-Control: no-cache
 
 /home
   Cache-Control: no-cache
 
+/home/
+  Cache-Control: no-cache
+
 /dashboard
+  Cache-Control: no-cache
+
+/dashboard/
   Cache-Control: no-cache
 
 /books
   Cache-Control: no-cache
 
+/books/
+  Cache-Control: no-cache
+
 /primary-papers
+  Cache-Control: no-cache
+
+/primary-papers/
   Cache-Control: no-cache
 
 /notes
   Cache-Control: no-cache
 
+/notes/
+  Cache-Control: no-cache
+
 /marking-keys
+  Cache-Control: no-cache
+
+/marking-keys/
   Cache-Control: no-cache
 
 /settings
   Cache-Control: no-cache
 
+/settings/
+  Cache-Control: no-cache
+
 /help
   Cache-Control: no-cache
 
+/help/
+  Cache-Control: no-cache
+
 /admin
+  Cache-Control: no-cache
+
+/admin/
   Cache-Control: no-cache
 
 /_next/static/*

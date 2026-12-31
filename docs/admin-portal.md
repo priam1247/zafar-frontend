@@ -34,8 +34,6 @@ Hand this to whoever works in `priam1247/zafar-backend`.
 | DELETE | `/admin/users/{id}` | owner | — | `204` |
 | GET | `/admin/requests` | owner, editor | `?status=open&limit=50` | `[{id,email,section,title,note,status,created_at}]` |
 | PATCH | `/admin/requests/{id}` | owner, editor | `{status}` (`open`/`done`) | the row |
-| GET | `/admin/reports` | owner, editor | `?status=open&limit=50` | `[{id,email,file_id,file_name,reason,note,status,created_at}]` |
-| PATCH | `/admin/reports/{id}` | owner, editor | `{status}` (`open`/`resolved`) | the row |
 | GET | `/admin/settings` | owner | — | `{announcement, maintenance, featured: [ids], limits: {papers,books,notes,marking_keys}}` |
 | PATCH | `/admin/settings` | owner | any subset of the above | the settings |
 | GET | `/admin/audit` | owner | `?limit=50&offset=0` | `[{id,at,actor_email,action,target,detail}]` |
@@ -141,44 +139,34 @@ Two knobs the portal reads and never writes: `/admin/audit` has no delete, and
 the export links are five-minute signed URLs (`POST /admin/export/{kind}` →
 `{url, expires_at}`).
 
-## Where the queue comes from
+## Where the requests come from
 
-The two queues are not only read in the portal; students fill them from the app.
-Both posts are authenticated with the ordinary student bearer token and are
-attributed to that account server-side — the client sends no email, and a report
-sends no file name either.
+The moderation tab reads one queue, and students fill it from the app. The post
+is authenticated with the ordinary student bearer token and attributed to that
+account server-side — the client sends no email.
 
 | Student action | Where | Request |
 | --- | --- | --- |
 | "I need a paper that isn't here" | Help & FAQ → *Request a paper, book or notes* (`/help.html#request`) | `POST /requests` `{section, title, note?}` |
-| "This file is broken" | the alert button on the file's own catalogue card → dialog | `POST /reports` `{file_id, reason, note?}` |
 
-Both routes are mounted at the **root of the API** (`routers/intake.py`), not
-under `/admin`, and both require the ordinary student bearer token.
+The route is mounted at the **root of the API** (`routers/intake.py`), not under
+`/admin`, and requires the ordinary student bearer token.
 
 - `section` is a `Literal` of the library's folder keys — `papers`, `primary`,
   `books`, `notes`, `marking-keys` — so a request lands where the file will live.
   Anything else is a `422`.
 - `title` is capped at **160** characters and `note` at **2000**; the form's
   `maxlength` is the API's own number, so the typing stops rather than the send
-  failing. Both models are `extra="forbid"`: an unexpected key is a `422`.
-- `file_id` comes from the card, because that is the only place it exists. A
-  typed-in name would be a guess, and the API looks the name up in the live
-  library anyway — `file_name` is rejected if a client sends it.
-- `reason` is free text (≤160) — the queue prints it as sent. The five sentences
-  in `i18n.js → support.reportReasons` are the vocabulary in practice, not an
-  enum on either side.
+  failing. The model is `extra="forbid"`: an unexpected key is a `422`.
 - `note` is optional and trimmed; a blank note is stored as none, and the client
   leaves the field out of the JSON rather than sending an empty string.
-- **Rate limits, per account, not per IP:** 3 requests and 5 reports per 10
-  minutes. A `429` carries `Retry-After` and `X-Error-Code: rate_limited`; the
-  app says "Try again in 2 minutes" rather than repeating the server's sentence.
-- Both answer `201` with `Cache-Control: no-store` (set both in the router and
-  in the `security_headers` middleware).
-- Error codes the app maps: `report_file_missing` (404 — the file was removed
-  from the library since the list loaded; the app says so and asks for a refresh
-  instead of a retry), `report_validation_unavailable` (503), `rate_limited`
-  (429), plus `email_not_verified` / `user_suspended` (403).
+- **Rate limits, per account, not per IP:** 3 requests per 10 minutes. A `429`
+  carries `Retry-After` and `X-Error-Code: rate_limited`; the app says "Try
+  again in 2 minutes" rather than repeating the server's sentence.
+- It answers `201` with `Cache-Control: no-store` (set in the router and in the
+  `security_headers` middleware).
+- Error codes the app maps: `rate_limited` (429), plus `email_not_verified` /
+  `user_suspended` (403).
 - A `401` never shows an error: it sends the student to sign in, because a
   submission has to belong to an account.
 - Every submission is attributed to the account that sent it —
@@ -187,6 +175,12 @@ under `/admin`, and both require the ordinary student bearer token.
 - Known gap on the server, not the client: the `api_error_events` recorder in
   `main.py` still watches only `/auth/`, `/drive/` and `/admin/`, so a 5xx on
   the intake is invisible in the portal's Operations panel.
+
+**Deliberate product decision (PR #93 follow-up):** there is no
+"report a broken file" feature. The student dialog, the admin report queue, its
+demo mock and every related error code were removed from the client; the
+frontend makes no `/reports` or `/admin/reports` requests. The backend may keep
+its intake endpoint, but this client does not depend on it.
 
 ## Account deletion (backend work still required)
 

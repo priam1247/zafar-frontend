@@ -11,7 +11,7 @@ import { SuccessScreen } from "./SuccessScreen";
 import { useToast } from "./ToastProvider";
 import { ApiError, friendlyAuthError, postJSON } from "@/lib/api";
 import { EMAIL_RE, passwordError as validatePassword } from "@/lib/validation";
-import { getPendingEmail, setPendingAuth } from "@/lib/pending-auth";
+import { clearPendingAuth, getPendingEmail, setPendingAuth } from "@/lib/pending-auth";
 import { usePreviewHref } from "@/lib/navigation";
 
 /**
@@ -46,6 +46,14 @@ export function ForgotPasswordScreen() {
     const params = new URLSearchParams(window.location.search);
     const initial = params.get("email") || getPendingEmail();
     if (initial) setEmail(initial);
+    // AU05: the address lives in session storage; do not leave it in the URL.
+    params.delete("email");
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + (query ? `?${query}` : "") + window.location.hash,
+    );
   }, []);
 
   async function handleRequestCode(e: React.FormEvent) {
@@ -66,7 +74,7 @@ export function ForgotPasswordScreen() {
       setPendingAuth({ email: trimmed });
       setSubmitting(false);
       setStep("reset");
-      showToast("Reset code sent — check your email inbox.");
+      showToast("If that address has an account, a reset code is on its way. Check your inbox.");
       setTimeout(() => otpRef.current?.focusFirst(), 60);
     } catch (err) {
       setSubmitting(false);
@@ -107,6 +115,7 @@ export function ForgotPasswordScreen() {
         new_password: newPassword,
       });
       setSubmitting(false);
+      clearPendingAuth();
       setStep("done");
     } catch (err) {
       setSubmitting(false);
@@ -131,9 +140,8 @@ export function ForgotPasswordScreen() {
         title="Password updated!"
         detail="You can now sign in to Study Malawi with your new password."
         ctaLabel="Back to Login"
-        onAction={() =>
-          router.push(withPreview(`/login?email=${encodeURIComponent(email.trim())}`))
-        }
+        // AU05: no address in browser history once recovery has finished.
+        onAction={() => router.push(withPreview("/login"))}
       />
     );
   }
@@ -141,6 +149,7 @@ export function ForgotPasswordScreen() {
   const requesting = step === "request";
 
   function restartRequest() {
+    clearPendingAuth();
     setBannerError(null);
     setCodeError(null);
     setDigits(Array<string>(OTP_CODE_LENGTH).fill(""));
