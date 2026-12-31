@@ -422,7 +422,7 @@ test("Mobile viewport and functional audit regressions are guarded", () => {
   assert.ok(toast.includes("if (!msg.trim()) return;"));
 });
 
-test("Auth forms keep the PR #64 hero visible and scroll long forms inside the sheet", () => {
+test("Auth pages scroll as one document and match the mobile mock-up", () => {
   const authSource = fs.readFileSync(path.join(SRC, "components/AuthScreen.tsx"), "utf8");
   const heroSource = fs.readFileSync(path.join(SRC, "components/HeroHeader.tsx"), "utf8");
   const phoneShell = fs.readFileSync(path.join(SRC, "components/PhoneShell.tsx"), "utf8");
@@ -430,12 +430,30 @@ test("Auth forms keep the PR #64 hero visible and scroll long forms inside the s
   assert.ok(authSource.includes('className="auth-viewport"') && authSource.includes("auth-signup-panel"));
   assert.ok(authSource.includes('title={isLogin ? "Login" : "Sign Up"}'));
   assert.ok(authSource.includes("priority") && heroSource.includes('priority ? "eager"') && heroSource.includes('priority ? "high"'));
+  assert.ok(!heroSource.includes("hero-kicker") && !css.includes(".hero-kicker"), "no duplicate STUDYMW branding above the hero title");
   assert.ok(!phoneShell.includes("ghost-word") && !css.includes(".ghost-word"));
   assert.ok(!css.includes("feTurbulence") && css.includes("@keyframes toast-enter"));
-  assert.ok(css.includes(".auth-viewport > .panel") && css.includes("overflow-y: auto"));
-  const authPanelCss = css.match(/\.auth-viewport > \.panel\s*\{([^}]*)\}/)?.[1] || "";
-  assert.match(authPanelCss, /margin-top:\s*0;/);
-  assert.ok(css.includes("min-height: 0") && css.includes("height: clamp(260px, 42dvh, 380px)"));
+
+  // Natural page scroll: no fixed-height split pane, no inner form scroller.
+  const viewportCss = css.match(/\.auth-viewport\s*\{([^}]*)\}/)?.[1] || "";
+  assert.match(viewportCss, /min-height:\s*100dvh/);
+  assert.doesNotMatch(viewportCss, /overflow:\s*hidden|(?:^|\s)height:\s*100dvh/m);
+  assert.ok(css.includes("min-height: 100dvh"));
+
+  // White card overlaps the shortened hero by 24px with safe bottom padding.
+  const cardCss = css.match(/\.auth-viewport > \.panel\s*\{([^}]*)\}/)?.[1] || "";
+  assert.match(cardCss, /margin-top:\s*-24px/);
+  assert.match(cardCss, /border-radius:\s*24px 24px 0 0/);
+  assert.match(cardCss, /calc\(28px \+ env\(safe-area-inset-bottom\)\)/);
+  assert.doesNotMatch(cardCss, /overflow-y:\s*auto/);
+  assert.ok(css.includes("height: clamp(200px, 28dvh, 260px)"));
+  assert.ok(css.includes("linear-gradient(") && css.includes("rgba(0, 0, 0, 0.72)"));
+
+  // Inputs, buttons and links follow the measured mock-up values.
+  assert.ok(css.includes("#d1d5db") && css.includes("border-radius: 12px"));
+  assert.ok(css.includes("font-size: 16px") && css.includes("#6b7280"));
+  assert.ok(css.includes("background: #1f6f8b") && css.includes("color: #ffffff"));
+  assert.ok(css.includes("calc(28px + env(safe-area-inset-bottom))"));
   assert.ok(css.includes("@media (max-height: 700px)") && css.includes(".auth-signup-panel .small-note"));
 });
 

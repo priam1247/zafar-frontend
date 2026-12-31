@@ -17,6 +17,7 @@ import {
   utf8ByteLength,
 } from "@/lib/api";
 import { getPendingEmail, setPendingAuth } from "@/lib/pending-auth";
+import { usePreviewHref } from "@/lib/navigation";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -28,6 +29,7 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
  */
 export function ForgotPasswordScreen() {
   const router = useRouter();
+  const withPreview = usePreviewHref();
   const { showToast } = useToast();
 
   const [step, setStep] = useState<"request" | "reset" | "done">("request");
@@ -142,7 +144,7 @@ export function ForgotPasswordScreen() {
         detail="You can now sign in to Study Malawi with your new password."
         ctaLabel="Back to Login"
         onAction={() =>
-          router.push(`/login?email=${encodeURIComponent(email.trim())}`)
+          router.push(withPreview(`/login?email=${encodeURIComponent(email.trim())}`))
         }
       />
     );
@@ -152,7 +154,7 @@ export function ForgotPasswordScreen() {
 
   return (
     <>
-      <HeroHeader short backHref="/login" backLabel="Back to sign in" />
+      <HeroHeader short backHref={withPreview("/login")} backLabel="Back to sign in" />
 
       <section className="panel anim">
         <h1 className="h2">
@@ -212,7 +214,7 @@ export function ForgotPasswordScreen() {
             </p>
 
             <div className="panel-foot">
-              Remembered your password? <Link href="/login">Back to sign in</Link>
+              Remembered your password? <Link href={withPreview("/login")}>Back to sign in</Link>
             </div>
           </>
         ) : (

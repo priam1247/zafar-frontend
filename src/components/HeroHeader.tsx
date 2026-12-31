@@ -3,10 +3,11 @@ import { ArrowLeft } from "lucide-react";
 import { Logo } from "./Logo";
 
 /**
- * Hero photo header shared by the auth screens — 1:1 with
- * `study-malawi/app/sign-in` and `sign-up`: flat library photo, a solid
- * blaqua scrim and a plain top bar of white marks over the photo. Auth pages
- * may also place their title over the lower edge of the image.
+ * Hero photo header shared by the auth screens — based on
+ * `study-malawi/app/sign-in` and `sign-up`: proportional library photo, a
+ * dark readability gradient and a plain top bar of white marks over the
+ * photo. Auth pages may also place their title over the lower edge of the
+ * image (one heading only — no duplicate eyebrow branding).
  */
 export function HeroHeader({
   short = false,
@@ -49,7 +50,6 @@ export function HeroHeader({
       </div>
       {title && (
         <div className="hero-copy">
-          <p className="hero-kicker">STUDYMW</p>
           <h1 className="hero-title">{title}</h1>
         </div>
       )}

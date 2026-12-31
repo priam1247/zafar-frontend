@@ -12,8 +12,11 @@ const nextConfig: NextConfig = {
   images: {
     unoptimized: true,
   },
-  // Skip auto-generating AGENTS.md boilerplate on `next dev`
+  // Skip auto-generating AGENTS.md boilerplate on `next dev` / `next build`
   agentRules: false,
+  experimental: {
+    agentUpgrade: false,
+  },
   // Hide the Next.js dev-tools indicator (the floating "N" badge) so it never
   // overlaps the footer or bottom tab bar in mobile previews.
   devIndicators: false,
