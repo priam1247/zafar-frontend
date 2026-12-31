@@ -3,8 +3,9 @@
 > Internal design note. The owner toggles `maintenance` in Admin → Site
 > settings (`PATCH /admin/settings`); the frontend reads it from
 > `GET /site-config`. This repository owns **only the frontend behaviour** —
-> there is no server-side block in this code. The backend's half of the work is
-> in [`backend-maintenance-handover.md`](backend-maintenance-handover.md); a
+> there is no server-side block in this code (the backend enforces its own
+> `503` backstop). The reconciled two-sided contract is in
+> [`backend-maintenance-handover.md`](backend-maintenance-handover.md); a
 > drawn version of the diagrams below is in
 > [`maintenance-design-diagram.svg`](maintenance-design-diagram.svg).
 
