@@ -163,6 +163,11 @@ test("Domain root (/) and Auth pages (Login, Sign Up, Verify Email) render real 
     !loginHtml.includes("Preview screen"),
     "production login.html must not render the preview-only screen switcher",
   );
+  assert.ok(
+    loginHtml.includes("New to Study Malawi?") &&
+      loginHtml.indexOf('class="auth-prompt"') < loginHtml.indexOf("<form"),
+    "login.html renders the account-switch prompt above the form (visible on short phones)",
+  );
 
   const signupHtml = fs.readFileSync(path.join(WEB, "signup.html"), "utf8");
   assert.ok(signupHtml.includes("Sign Up"), "signup.html renders Sign Up header");
@@ -174,6 +179,11 @@ test("Domain root (/) and Auth pages (Login, Sign Up, Verify Email) render real 
     signupHtml.includes("Terms of Service") &&
       signupHtml.includes("Privacy Policy"),
     "signup.html renders Terms & Privacy triggers",
+  );
+  assert.ok(
+    signupHtml.includes("Already have an account?") &&
+      signupHtml.indexOf('class="auth-prompt"') < signupHtml.indexOf("<form"),
+    "signup.html renders its account-switch prompt above the form",
   );
 
   const verifyHtml = fs.readFileSync(path.join(WEB, "verify.html"), "utf8");
@@ -454,6 +464,14 @@ test("Auth pages scroll as one document and match the mobile mock-up", () => {
   assert.ok(css.includes("font-size: 16px") && css.includes("#6b7280"));
   assert.ok(css.includes("background: #1f6f8b") && css.includes("color: #ffffff"));
   assert.ok(css.includes("calc(28px + env(safe-area-inset-bottom))"));
+
+  // Account switch stays at the top of the card; GIS never paints a
+  // personalized "Continue as <name>" chip on the production button.
+  assert.ok(css.includes(".auth-prompt") && css.includes("margin: 0 0 18px"));
+  assert.ok(authSource.includes('className="auth-prompt"'));
+  assert.doesNotMatch(authSource, /className="panel-foot"/);
+  assert.ok(authSource.indexOf('className="auth-prompt"') < authSource.indexOf("<form"));
+  assert.ok(authSource.includes('size: "medium"') && !authSource.includes('size: "large"'));
   assert.ok(css.includes("@media (max-height: 700px)") && css.includes(".auth-signup-panel .small-note"));
 });
 

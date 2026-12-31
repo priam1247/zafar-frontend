@@ -245,18 +245,6 @@
     flex-direction: column;
   }
 
-  .panel-foot {
-    margin-top: auto;
-    padding-top: 24px;
-    text-align: center;
-    font-size: 14px;
-    color: var(--ink-2);
-  }
-
-  .panel-foot a {
-    font-weight: 700;
-  }
-
   /* ---------- headings & copy ---------- */
 
   .h1 {
@@ -2777,7 +2765,6 @@ select.select-clean {
   .panel p,
   .panel h1,
   .panel h2,
-  .panel-foot,
   .notice,
   .msg-error {
     overflow-wrap: anywhere;
@@ -3195,6 +3182,14 @@ select.select-clean {
 
 .auth-form-panel .link-row a {
   font-size: 14px;
+  color: #1f6f8b;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-form-panel .link-row a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
 }
 
 .auth-form-panel .btn-primary {
@@ -3236,28 +3231,37 @@ select.select-clean {
   font-weight: 600;
 }
 
+/* GIS renders a 32px medium button; centre it in the same 50px row used by the
+   styled fallback so the two states do not jump when the script loads. */
 .auth-form-panel .google-slot {
   width: 100%;
   min-height: 50px;
   border-radius: 12px;
+  overflow: visible;
 }
 
-.auth-form-panel .panel-foot {
-  padding-top: 20px;
+/* Account-switch prompt: the FIRST thing in every auth card, so short phones,
+   browser toolbars and the OS navigation bar can never hide it. */
+.auth-prompt {
+  margin: 0 0 18px;
+  padding: 0;
+  text-align: center;
   font-size: 13.5px;
+  font-weight: 500;
+  line-height: 1.45;
   color: var(--ink-2);
 }
 
-.auth-form-panel .link-row a,
-.auth-form-panel .panel-foot a,
-.auth-form-panel .panel-foot .linkish {
+.auth-prompt a,
+.auth-prompt .linkish {
   color: #1f6f8b;
-  font-weight: 600;
+  font-size: inherit;
+  font-weight: 700;
   text-decoration: none;
 }
 
-.auth-form-panel .link-row a:hover,
-.auth-form-panel .panel-foot a:hover {
+.auth-prompt a:hover,
+.auth-prompt .linkish:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
@@ -3288,8 +3292,8 @@ select.select-clean {
     margin: 14px 0;
   }
 
-  .auth-form-panel .panel-foot {
-    padding-top: 14px;
+  .auth-prompt {
+    margin-bottom: 12px;
   }
 
   .auth-signup-panel .small-note {
