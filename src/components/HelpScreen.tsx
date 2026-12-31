@@ -31,7 +31,7 @@ const FAQ_ITEMS: Array<{ id: string; q: string; a: string }> = [
   {
     id: "interrupted",
     q: "What happens if my network drops mid-download?",
-    a: "Your browser handles the download once the library issues a short-lived link. If the connection drops, check your browser's downloads and tap Download again when you are back online — the daily allowance is claimed when the transfer starts, not when the ticket is requested.",
+    a: "Your browser handles the download once the library issues a short-lived link. If the connection drops, use Resume in your browser's downloads list for that same file: resuming the same link does not spend another allowance. Tapping Download again requests a brand-new ticket and can spend another unit. The allowance is claimed when the transfer starts, not when the ticket is requested.",
   },
   {
     id: "gmail",
@@ -345,8 +345,8 @@ export function HelpScreen() {
               </a>
             ) : (
               <p className="hint" style={{ marginTop: 10, color: "var(--danger)" }}>
-                The support contact has not been published in this build, so
-                deletion requests cannot be sent through the app yet.
+                We have not published a support contact yet, so deletion
+                requests cannot be sent through the app right now.
               </p>
             )}
           </section>

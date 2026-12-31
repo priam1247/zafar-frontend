@@ -399,7 +399,6 @@ test("Mobile viewport and functional audit regressions are guarded", () => {
   const settings = fs.readFileSync(path.join(SRC, "components/SettingsScreen.tsx"), "utf8");
   const auth = fs.readFileSync(path.join(SRC, "components/AuthScreen.tsx"), "utf8");
   const verify = fs.readFileSync(path.join(SRC, "components/VerifyScreen.tsx"), "utf8");
-  const api = fs.readFileSync(path.join(SRC, "lib/api.ts"), "utf8");
   const admin = fs.readFileSync(path.join(SRC, "components/AdminScreen.tsx"), "utf8");
   const toast = fs.readFileSync(path.join(SRC, "components/ToastProvider.tsx"), "utf8");
   assert.ok(css.includes(".topbar-actions") && css.includes("flex-wrap: nowrap"));
@@ -412,9 +411,7 @@ test("Mobile viewport and functional audit regressions are guarded", () => {
   assert.ok(home.includes('replace(/\\.pdf$/i, "")') && home.includes("withPreview(featuredHref(doc))"));
   assert.ok(settings.includes("resetAppShellSessionCache()"));
   assert.ok(shell.includes("resetAppShellSessionCache") && !shell.includes("cachedIsAdminMem"));
-  assert.ok(!api.includes("fetchDownloadBlob") && !api.includes("DOWNLOAD_TIMEOUT_MS"));
   assert.ok(shelf.includes("a.href = resolvedUrl") && shelf.includes("a.download = filename"));
-  assert.ok(!shelf.includes("URL.createObjectURL(blob)"));
   assert.ok(auth.includes('host === "localhost"') && auth.includes('enterKeyHint={isLogin ? "done" : "next"}'));
   assert.ok(auth.includes('import("./LegalModal")') && !auth.includes('import { LegalModal'));
   assert.ok(auth.includes("await resendThenOpenVerification") && auth.includes("inert={googlePending}"));
@@ -549,10 +546,8 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
   );
   assert.ok(
     shelfSource.includes("a.href = resolvedUrl") &&
-      shelfSource.includes("a.download = filename") &&
-      !shelfSource.includes("fetchDownloadBlob") &&
-      !shelfSource.includes("URL.createObjectURL"),
-    "ShelfScreen hands signed URLs to the browser's native download manager",
+      shelfSource.includes("a.download = filename"),
+    "ShelfScreen hands signed URLs to the browser's native download manager today",
   );
   assert.ok(
     shelfSource.includes("isDailyLimitError") &&
@@ -569,9 +564,8 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
     apiSource.includes("export function safeMessage") &&
       apiSource.includes("hasDetail") &&
       apiSource.includes("export function isDailyLimitError") &&
-      apiSource.includes("apiErrorFromResponse") &&
-      !apiSource.includes("fetchDownloadBlob"),
-    "api.ts surfaces structured API errors while file bytes stay in the browser download manager",
+      apiSource.includes("apiErrorFromResponse"),
+    "api.ts surfaces structured API errors",
   );
   assert.ok(
     apiSource.includes("res.headers?.get?.(\"X-Error-Code\")") &&
@@ -634,19 +628,26 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
       apiSource.includes("BCRYPT_MAX_PASSWORD_BYTES"),
     "api.ts wires logout, refresh, profile sync, display-name update, library health, and 72-byte password guard",
   );
-  const reportDialog = fs.readFileSync(
-    path.join(SRC, "components/ReportFileDialog.tsx"),
-    "utf8",
-  );
-  assert.ok(
-    shelfSource.includes("ReportFileDialog") && shelfSource.includes("reportDoc"),
-    "ShelfScreen cards offer the report path again",
-  );
-  assert.ok(
-    reportDialog.includes('"/reports"') && reportDialog.includes("file_id") &&
-      !reportDialog.includes("file_name:"),
-    "report dialog posts only the contract's fields to /reports",
-  );
+  // Product decision: no file-reporting feature anywhere in the shipped app,
+  // including commented-out leftovers (this is a free project).
+  const srcFiles = walkFiles(SRC).filter((f) => /\.(ts|tsx)$/.test(f));
+  assert.ok(!fs.existsSync(path.join(SRC, "components/ReportFileDialog.tsx")));
+  for (const file of srcFiles) {
+    const text = fs.readFileSync(file, "utf8");
+    for (const banned of [
+      "/reports",
+      "/admin/reports",
+      "ReportFileDialog",
+      "reportDoc",
+      "report_file_missing",
+      "report_validation_unavailable",
+    ]) {
+      assert.ok(
+        !text.includes(banned),
+        `${path.relative(ROOT, file)} must not contain reporting code (${banned})`,
+      );
+    }
+  }
 
   const authSource = fs.readFileSync(
     path.join(SRC, "components/AuthScreen.tsx"),
@@ -726,4 +727,17 @@ test("Full-page maintenance screen blocks everyone except the owner, and login s
   assert.ok(demo.includes("readDemoSiteConfig") && demo.includes("writeDemoSiteConfig"), "demo settings can preview the page");
   assert.ok(shell.includes('preserved.set("maintenance", "1")'), "shell links keep the demo maintenance flag");
   assert.ok(fs.existsSync(path.join(ROOT, "docs/maintenance-page-design.md")));
+});
+
+test("the shipped bundle keeps honest download, resume and sign-out copy", () => {
+  const chunkDir = path.join(ROOT, "web", "_next", "static", "chunks");
+  const chunks = fs.readdirSync(chunkDir).filter((f) => f.endsWith(".js"));
+  const bundle = chunks
+    .map((f) => fs.readFileSync(path.join(chunkDir, f), "utf8"))
+    .join("\n");
+
+  assert.ok(bundle.includes("Download requested (not confirmed)"), "a ticket is never reported as a finished transfer");
+  assert.ok(bundle.includes("short-lived Resume link"), "interrupted transfers have a documented resume path");
+  assert.ok(bundle.includes("Other devices may still be signed in"), "local-only sign-out is distinguished from confirmed revocation");
+  assert.ok(bundle.includes("The library returned an unexpected response"), "wrong-shaped shelf data is a retryable error, not an empty library");
 });

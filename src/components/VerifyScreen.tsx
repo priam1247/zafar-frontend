@@ -60,7 +60,11 @@ export function VerifyScreen({
       return;
     }
     if (paramEmail) {
-      setPendingAuth({ email: paramEmail, username: getPendingUsername() });
+      // Only keep the draft name when the address still matches (AU03/AU05).
+      setPendingAuth({
+        email: paramEmail,
+        username: paramEmail === stored ? getPendingUsername() : "",
+      });
     }
     // `?resend=1` unlocks the button immediately instead of waiting out the
     // countdown, so someone returning from a lost code can ask right away.
@@ -69,8 +73,19 @@ export function VerifyScreen({
     }
     setEmail(resolved);
     if (params.get("resendFailed") === "1") {
-      setOtpError("We couldn't send a fresh code. Enter your existing code or try resending again shortly.");
+      setOtpError("We couldn't send a fresh code. Earlier codes may have been replaced; wait a moment and try resending.");
     }
+    // AU05: consume the address and one-shot resend flag; pending email is in
+    // session storage, so a reload still works without leaking it in the URL.
+    params.delete("email");
+    params.delete("resendFailed");
+    params.delete("resend");
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + (query ? `?${query}` : "") + window.location.hash,
+    );
     setReady(true);
   }, [router]);
 
@@ -137,16 +152,13 @@ export function VerifyScreen({
       const alreadyVerified =
         typeof data?.message === "string" &&
         /already verified/i.test(data.message);
-      const username = getPendingUsername();
+      // AU03: repeat signup keeps the server's original name/password, so a
+      // locally stored draft name is not a confirmed identity. Never echo it.
       onVerified({
         title: "Email verified!",
         detail: alreadyVerified
-          ? username
-            ? `Welcome back, ${username}. Sign in with your email and password to continue.`
-            : "This email is already verified — sign in with your email and password to continue."
-          : username
-            ? `Welcome to Study Malawi, ${username}! Sign in with your email and password to start downloading.`
-            : "Welcome to Study Malawi — sign in with your email and password to start downloading.",
+          ? "This email is already verified — sign in with your email and password to continue."
+          : "Welcome to Study Malawi — sign in with your email and password to start downloading.",
         ctaLabel: "Continue to Login",
       });
     } catch (err) {

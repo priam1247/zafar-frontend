@@ -34,7 +34,9 @@ import {
   setToken,
 } from "@/lib/api";
 import {
+  DISPLAY_NAME_MAX,
   displayNameError,
+  normalizeDisplayName,
   loginIdentifierError,
   passwordError,
   signupEmailError,
@@ -136,11 +138,27 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
     const prefillEmail = params.get("email");
     if (prefillEmail) setEmail(prefillEmail);
 
-    if (params.get("verified") === "1") {
-      setBanner({ text: "Email verified — sign in below to continue.", tone: "ok" });
-    } else if (params.get("registered") === "1") {
-      setBanner({ text: "Account created — sign in below to continue.", tone: "ok" });
+    const successFlag = params.get("verified") === "1" ? "verified" : params.get("registered") === "1" ? "registered" : "";
+    if (successFlag) {
+      setBanner({
+        text: successFlag === "verified"
+          ? "Email verified — sign in below to continue."
+          : "Account created — sign in below to continue.",
+        tone: "ok",
+      });
     }
+    // AU04/AU05: a bookmarked or reloaded URL is not proof of a fresh success,
+    // and the prefill address is session state, not something to leave in
+    // browser history. Consume both kinds of flag once.
+    params.delete("verified");
+    params.delete("registered");
+    params.delete("email");
+    const query = params.toString();
+    window.history.replaceState(
+      null,
+      "",
+      window.location.pathname + (query ? `?${query}` : "") + window.location.hash,
+    );
 
     if (
       getToken() &&
@@ -419,7 +437,8 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
       return;
     }
 
-    const trimmedUsername = username.trim();
+    // AU10: sign-up and Settings use the same normalized display-name rule.
+    const trimmedUsername = normalizeDisplayName(username);
     const trimmedEmail = email.trim();
     const nextErrors: AuthErrors = {};
 
@@ -492,7 +511,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
           setPendingAuth({ email: trimmedEmail });
           await resendThenOpenVerification(
             trimmedEmail,
-            "Verify your email — a fresh 6-digit code was sent.",
+            "Verify your email — check your inbox for a fresh 6-digit code.",
           );
           return;
         }
@@ -528,7 +547,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
         });
         setSubmitting(false);
         setPendingAuth({ email: trimmedEmail, username: trimmedUsername });
-        showToast("Code sent — check your email inbox!");
+        showToast("Check your inbox for your 6-digit code. You can request a new one on the next screen.");
         router.push(withPreview(`/verify?email=${encodeURIComponent(trimmedEmail)}`));
       } catch (err) {
         setSubmitting(false);
@@ -537,13 +556,18 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
             setPendingAuth({ email: trimmedEmail, username: trimmedUsername });
             await resendThenOpenVerification(
               trimmedEmail,
-              "Account awaits verification — a new code was sent.",
+              "Account awaits verification — check your inbox for a fresh code.",
             );
             return;
           }
-          // `verified` (or a register race on an existing verified account):
-          // already has an account → go sign in instead of showing an error.
-          showToast("That email already has an account — sign in below.");
+          // `verified` means an existing verified account. Any other 409 is
+          // a recoverable conflict, not proof that this address has an account.
+          if (err.code === "verified") {
+            showToast("That email already has an account — sign in below.");
+          } else {
+            setBanner({ text: friendlyAuthError(err), tone: "error" });
+            return;
+          }
           router.push(withPreview(`/login?email=${encodeURIComponent(trimmedEmail)}`));
           return;
         }
@@ -612,6 +636,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
                 }}
                 autoComplete="nickname"
                 enterKeyHint="next"
+                maxLength={DISPLAY_NAME_MAX}
                 error={errors.username}
                 inputRef={usernameRef}
                 onKeyDown={handleUsernameKeyDown}

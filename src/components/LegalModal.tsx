@@ -125,9 +125,9 @@ export function LegalModal({
                     Google ID token with your email and profile name. We also
                     keep minimal operational records: timestamped download
                     events with the file ID, file name and shelf; daily
-                    allowance counts; missing-paper requests and broken-file
-                    reports you submit; search terms that returned no results;
-                    and administrator audit entries.
+                    allowance counts; missing-paper requests you submit;
+                    search terms you type (not linked to your account); and
+                    administrator audit entries.
                   </p>
                   <p>
                     <strong>2. How We Use Your Data.</strong> Your email
@@ -137,9 +137,9 @@ export function LegalModal({
                     that have not finished verification). There is no in-app
                     opt-out for those announcements yet. Download records
                     enforce your daily fair-use allowance and produce aggregate
-                    library statistics. Requests, reports and zero-result
-                    searches help the team decide what to upload next; audit
-                    entries record administrator actions.
+                    library statistics. Requests and search terms help the
+                    team decide what to upload next; audit entries record
+                    administrator actions.
                   </p>
                   <p>
                     <strong>3. Browser Storage on Your Device.</strong> Study
@@ -147,18 +147,21 @@ export function LegalModal({
                     you requested on this device (scoped to your account) so
                     cards can display &ldquo;Requested&rdquo;. The token is kept
                     in local storage if you choose Keep me signed in, otherwise
-                    in session storage for this browser session only. We do not
-                    use advertising trackers or third-party analytics cookies.
-                    You can clear local download history at any time in
-                    Settings.
+                    in session storage for this browser session only. Your
+                    display name and email are cached in local storage on this
+                    device regardless of that choice, and are cleared on
+                    sign-out. We do not use advertising trackers or third-party
+                    analytics cookies. You can clear local download history at
+                    any time in Settings.
                   </p>
                   <p>
                     <strong>4. Infrastructure &amp; Third Parties.</strong> We
                     never sell or rent student data. Your data is processed by
                     Cloudflare (edge delivery and the signed download proxy),
                     Koyeb (API hosting and database), Drime (file storage and
-                    delivery), Google Identity Services (only when you choose
-                    Continue with Google), and the email delivery service used
+                    delivery), Google Identity Services (its script loads when
+                    the sign-in page opens; your Google account details are used
+                    only if you choose Continue with Google), and the email delivery service used
                     for verification, reset and announcement messages.
                   </p>
                   <p>
@@ -168,13 +171,13 @@ export function LegalModal({
                     statistics. There is no self-service delete button in the
                     app yet. {SUPPORT_WHATSAPP
                       ? "You can request permanent deletion through the support contact on the Help & FAQ page; the owner action is recorded in the audit log."
-                      : "The support contact has not been published yet, so deletion requests cannot currently be submitted through the app. The operator must publish a contact before this promise can be made."}
+                      : "We have not published a support contact yet, so deletion requests cannot currently be submitted through the app."}
                   </p>
                   <p>
                     <strong>6. Contact.</strong> The service is operated by the
                     Study Malawi team. {SUPPORT_WHATSAPP
                       ? "The current support channel is shown on the Help & FAQ page."
-                      : "No public support channel is configured in this build."}
+                      : "We have not published a support contact yet."}
                   </p>
                 </>
               )}

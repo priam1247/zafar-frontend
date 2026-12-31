@@ -8,6 +8,7 @@ import { ArrowLeft, X } from "lucide-react";
 import { AppShell, resetAppShellSessionCache } from "./AppShell";
 import { usePreviewHref } from "@/lib/navigation";
 import { useToast } from "./ToastProvider";
+import { displayNameError, normalizeDisplayName } from "@/lib/validation";
 import {
   type QuotaResponse,
   type QuotaSection,
@@ -136,9 +137,10 @@ export function SettingsScreen() {
 
   async function handleSaveName(e: React.FormEvent) {
     e.preventDefault();
-    const cleaned = nameDraft.trim();
-    if (!cleaned || cleaned.length > 80) {
-      showToast("Enter a display name between 1 and 80 characters.");
+    const cleaned = normalizeDisplayName(nameDraft);
+    const nameErr = displayNameError(cleaned);
+    if (nameErr) {
+      showToast(nameErr);
       return;
     }
     setSavingName(true);
@@ -163,7 +165,13 @@ export function SettingsScreen() {
 
   function handleSignOut() {
     resetAppShellSessionCache();
-    signOut();
+    void signOut().then((outcome) => {
+      showToast(
+        outcome === "confirmed"
+          ? "Signed out here and on your other devices."
+          : "Signed out on this device. Other devices may still be signed in — sign out again when you're online.",
+      );
+    });
     router.replace("/login?switch=1");
   }
 
@@ -417,7 +425,9 @@ export function SettingsScreen() {
                 <h2>Downloads on this device ({recent.length})</h2>
                 <p className="hint">
                   Stored privately on this device when you request a download
-                  here; your browser handles the transfer itself.
+                  here; your browser handles the transfer itself. A
+                  short-lived Resume link is kept for about 15 minutes so an
+                  interrupted transfer does not need a new ticket.
                 </p>
               </div>
               {recent.length > 0 && (
@@ -471,7 +481,19 @@ export function SettingsScreen() {
                         {item.category ? ` · ${item.category}` : ""}
                       </p>
                     </div>
-                    <span className="lr-end">{formatWhen(item.at)}</span>
+                    <span className="lr-end">
+                      {item.resumeUrl && (
+                        <a
+                          href={item.resumeUrl}
+                          className="btn btn-outline btn-sm"
+                          style={{ marginRight: 8 }}
+                          rel="noreferrer"
+                        >
+                          Resume
+                        </a>
+                      )}
+                      {formatWhen(item.at)}
+                    </span>
                   </li>
                 ))}
               </ul>

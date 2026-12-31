@@ -519,9 +519,6 @@ export async function handleDemoRequest(
   if (pathname === "/requests" && method === "POST") {
     return jsonResponse(201, { ok: true });
   }
-  if (pathname === "/reports" && method === "POST") {
-    return jsonResponse(201, { ok: true });
-  }
   if (pathname.startsWith("/admin/overview")) {
     return jsonResponse(200, {
       users: { total: 1420, verified: 1318, new_today: 19 },
@@ -603,9 +600,6 @@ export async function handleDemoRequest(
         created_at: "2026-12-04T16:10:00Z",
       },
     ]);
-  }
-  if (pathname.startsWith("/admin/reports")) {
-    return jsonResponse(200, []);
   }
   if (pathname === "/admin/settings" && method === "GET") {
     return jsonResponse(200, {

@@ -47,7 +47,7 @@ const TABS: Array<{ id: AdminTab; label: string; roles: AdminRole[] }> = [
   { id: "users", label: "Users", roles: ["owner"] },
   {
     id: "moderation",
-    label: "Requests & reports",
+    label: "Requests",
     roles: ["owner", "editor"],
   },
   { id: "settings", label: "Site settings", roles: ["owner"] },
@@ -152,16 +152,6 @@ type AdminRequestRow = {
   created_at?: string;
 };
 
-type AdminReportRow = {
-  id: string | number;
-  email?: string;
-  file_id?: string;
-  file_name?: string;
-  reason?: string;
-  note?: string;
-  created_at?: string;
-};
-
 type AdminSettingsPayload = {
   announcement?: string;
   maintenance?: boolean;
@@ -252,7 +242,6 @@ export function AdminScreen() {
   }, [confirmAction, confirmBusy]);
 
   const [openRequests, setOpenRequests] = useState<AdminRequestRow[]>([]);
-  const [openReports, setOpenReports] = useState<AdminReportRow[]>([]);
 
   const [announcement, setAnnouncement] = useState("");
   const [maintenance, setMaintenance] = useState(false);
@@ -358,17 +347,11 @@ export function AdminScreen() {
           setUsers(Array.isArray(r.data) ? r.data : []);
           setUsersTotal(r.total);
         } else if (tab === "moderation") {
-          const [reqs, reps] = await Promise.all([
-            adminRequest<AdminRequestRow[]>(
-              "/admin/requests?status=open&limit=50",
-            ),
-            adminRequest<AdminReportRow[]>(
-              "/admin/reports?status=open&limit=50",
-            ),
-          ]);
+          const reqs = await adminRequest<AdminRequestRow[]>(
+            "/admin/requests?status=open&limit=50",
+          );
           if (requestId !== panelLoadSeqRef.current) return;
           setOpenRequests(Array.isArray(reqs.data) ? reqs.data : []);
-          setOpenReports(Array.isArray(reps.data) ? reps.data : []);
         } else if (tab === "settings") {
           const r = await adminRequest<AdminSettingsPayload>("/admin/settings");
           if (requestId !== panelLoadSeqRef.current) return;
@@ -506,11 +489,15 @@ export function AdminScreen() {
         showToast(nextSuspended ? "Account suspended." : "Account restored.");
       } else if (confirmAction.kind === "reset") {
         const { user } = confirmAction;
-        await adminRequest(
+        const result = await adminRequest<{ sent?: boolean }>(
           `/admin/users/${encodeURIComponent(String(user.id))}/reset-password`,
           { method: "POST", body: {} },
         );
-        showToast(`Reset code sent to ${user.email}.`);
+        showToast(
+          result.data?.sent === false
+            ? "The reset code could not be sent. Try again shortly."
+            : `Reset code sent to ${user.email}.`,
+        );
       } else if (confirmAction.kind === "delete") {
         const { user } = confirmAction;
         await adminRequest(
@@ -535,19 +522,6 @@ export function AdminScreen() {
         { method: "PATCH", body: { status: "done" } },
       );
       showToast("Marked request done.");
-      void loadPanel("moderation");
-    } catch (err) {
-      showToast(describeAdminError(err));
-    }
-  }
-
-  async function handleMarkReportResolved(id: string | number) {
-    try {
-      await adminRequest(
-        `/admin/reports/${encodeURIComponent(String(id))}`,
-        { method: "PATCH", body: { status: "resolved" } },
-      );
-      showToast("Marked report resolved.");
       void loadPanel("moderation");
     } catch (err) {
       showToast(describeAdminError(err));
@@ -1069,7 +1043,7 @@ export function AdminScreen() {
             </div>
           )}
 
-          {/* 3. MODERATION (requests & reports) */}
+          {/* 3. MODERATION (missing-paper requests) */}
           {activeTab === "moderation" && (
             <div className="stack">
               <div className="card">
@@ -1157,81 +1131,6 @@ export function AdminScreen() {
                 )}
               </div>
 
-              <div className="card">
-                <h2>Broken or wrong file reports</h2>
-                <p className="hint">
-                  Open reports, newest first. Showing up to 50; older closed
-                  reports are not loaded here.
-                </p>
-                {openReports.length === 0 ? (
-                  <p className="hint">No open reports.</p>
-                ) : (
-                  <div className="stack-sm" style={{ marginTop: 12 }}>
-                    {openReports.map((rep) => (
-                      <div
-                        key={String(rep.id)}
-                        className="admin-moderation-row"
-                        style={{
-                          display: "flex",
-                          flexWrap: "wrap",
-                          alignItems: "center",
-                          justifyContent: "space-between",
-                          gap: 12,
-                          padding: "12px 14px",
-                          background: "var(--paper)",
-                          border: "1.5px solid var(--line)",
-                          borderRadius: 12,
-                        }}
-                      >
-                        <div className="admin-moderation-content" style={{ minWidth: 0, flex: 1 }}>
-                          <p
-                            style={{
-                              margin: 0,
-                              fontSize: 13,
-                              fontWeight: 700,
-                              color: "var(--ink)",
-                              overflowWrap: "anywhere",
-                            }}
-                          >
-                            {rep.file_name || rep.file_id || "—"}
-                          </p>
-                          {rep.reason && (
-                            <p
-                              style={{
-                                margin: "4px 0 0",
-                                fontSize: 12.5,
-                                color: "var(--ink-2)",
-                              }}
-                            >
-                              {rep.reason}
-                            </p>
-                          )}
-                          {rep.note && (
-                            <p
-                              style={{
-                                margin: "4px 0 0",
-                                fontSize: 12.5,
-                                fontStyle: "italic",
-                                color: "var(--ink-3)",
-                              }}
-                            >
-                              &ldquo;{rep.note}&rdquo;
-                            </p>
-                          )}
-                        </div>
-                        <button
-                          type="button"
-                          onClick={() => void handleMarkReportResolved(rep.id)}
-                          className="btn btn-outline btn-sm"
-                          style={{ flexShrink: 0 }}
-                        >
-                          Resolved
-                        </button>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </div>
             </div>
           )}
 
@@ -1397,8 +1296,7 @@ export function AdminScreen() {
                 </p>
                 <p style={{ margin: "4px 0 0" }}>
                   <strong style={{ color: "var(--ink)" }}>Editor:</strong>{" "}
-                  Moderation queue for missing-paper requests and broken-file
-                  reports.
+                  Moderation queue for missing-paper requests.
                 </p>
                 <p style={{ margin: "4px 0 0" }}>
                   <strong style={{ color: "var(--ink)" }}>Viewer:</strong>{" "}
@@ -1408,7 +1306,7 @@ export function AdminScreen() {
 
               <p className="hint" style={{ margin: 0 }}>
                 Audit history shows the most recent 50 entries. Older entries
-                are available through the signed admin export.
+                are not loaded here.
               </p>
 
               <div className="table-wrap">
@@ -1494,7 +1392,7 @@ export function AdminScreen() {
                           ? `Missing shelves: ${driveHealth.missing_sections
                               .map((s) => SECTION_LABELS[s] ?? s)
                               .join(", ")}`
-                          : "All 5 shelves verified"}
+                          : "All 5 shelf keys present"}
                     </p>
                   </div>
                 )}
