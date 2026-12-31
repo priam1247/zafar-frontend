@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-const PREVIEW_PARAMS = ["demo", "admin"] as const;
+const PREVIEW_PARAMS = ["demo", "admin", "maintenance"] as const;
 
 export function preservePreviewParams(href: string, search: string): string {
   const hashIndex = href.indexOf("#");

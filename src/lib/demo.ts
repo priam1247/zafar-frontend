@@ -17,6 +17,50 @@ import { compareShelfTitles, secondsUntilUtcMidnight } from "./utils";
 const TOKEN_KEY = "zafar_token";
 const ME_KEY = "zafar_me";
 const DEMO_QUOTA_KEY = "zafar_demo_quota_v4";
+const DEMO_SITE_CONFIG_KEY = "zafar_demo_site_config";
+
+type DemoSiteConfig = {
+  announcement: string;
+  maintenance: boolean;
+  featured: string[];
+};
+
+const DEFAULT_SITE_CONFIG: DemoSiteConfig = {
+  announcement: "",
+  maintenance: false,
+  featured: ["b1", "p1", "n1", "k1"],
+};
+
+/** Mirror the owner's Site settings so ?demo=1 can preview maintenance mode. */
+function readDemoSiteConfig(): DemoSiteConfig {
+  if (typeof window === "undefined") return DEFAULT_SITE_CONFIG;
+  try {
+    const raw = window.localStorage.getItem(DEMO_SITE_CONFIG_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Partial<DemoSiteConfig>;
+      return {
+        announcement:
+          typeof parsed.announcement === "string" ? parsed.announcement : "",
+        maintenance: Boolean(parsed.maintenance),
+        featured: Array.isArray(parsed.featured)
+          ? parsed.featured.map(String)
+          : DEFAULT_SITE_CONFIG.featured,
+      };
+    }
+  } catch {
+    // ignore
+  }
+  return DEFAULT_SITE_CONFIG;
+}
+
+function writeDemoSiteConfig(config: DemoSiteConfig) {
+  if (typeof window === "undefined") return;
+  try {
+    window.localStorage.setItem(DEMO_SITE_CONFIG_KEY, JSON.stringify(config));
+  } catch {
+    // ignore
+  }
+}
 
 let lastCheckedSearch: string | null = null;
 const claimedDemoTickets = new Set<string>();
@@ -394,11 +438,7 @@ export async function handleDemoRequest(
     return jsonResponse(200, { status: "ok" });
   }
   if (pathname === "/site-config") {
-    return jsonResponse(200, {
-      announcement: "",
-      maintenance: false,
-      featured: ["b1", "p1", "n1", "k1"],
-    });
+    return jsonResponse(200, readDemoSiteConfig());
   }
   if (pathname === "/drive/summary") {
     const sections: Record<string, number> = {};
@@ -692,18 +732,22 @@ export async function handleDemoRequest(
   }
   if (pathname === "/admin/settings" && method === "GET") {
     return jsonResponse(200, {
-      announcement: "",
-      maintenance: false,
-      featured: ["b1", "p1", "n1", "k1"],
+      ...readDemoSiteConfig(),
       limits: { papers: 10, books: 3, notes: 3, marking_keys: 10 },
     });
   }
   if (pathname === "/admin/settings" && method === "PATCH") {
     const parsed = options?.body ? JSON.parse(String(options.body)) : {};
-    return jsonResponse(200, {
-      announcement: parsed.announcement ?? "",
+    const next: DemoSiteConfig = {
+      announcement: String(parsed.announcement ?? ""),
       maintenance: Boolean(parsed.maintenance),
-      featured: parsed.featured ?? [],
+      featured: Array.isArray(parsed.featured)
+        ? parsed.featured.map(String)
+        : [],
+    };
+    writeDemoSiteConfig(next);
+    return jsonResponse(200, {
+      ...next,
       limits: parsed.limits ?? { papers: 10, books: 3, notes: 3, marking_keys: 10 },
     });
   }
