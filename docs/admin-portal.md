@@ -134,7 +134,7 @@ does not know instead of drawing a zero:
 | ops `db.size_bytes` | present only when the SQLite file is directly measurable | shows "size not reported" when it is not |
 | role changes | `PATCH /admin/users/{id}` `{role}`; **409** with `owner_mfa_not_enrolled`, `owner_account_suspended`, `last_owner`, `self_role_change` | a `<select>` per row, each conflict translated into a sentence a person can act on |
 | sign-in | optional `totp_code` on `POST /auth/login` (form field) and on the Google JSON body; **401 `admin_totp_required`**, **403 `admin_mfa_unavailable`** | the code field is hidden until the API asks, then revealed and focused; the Google token is resent with the code rather than showing a second popup |
-| `GET /site-config` | `{announcement, maintenance, featured}` | announcement strip (dismissible per session), full-page maintenance screen for everyone except the owner (PR #89 — see [`backend-maintenance-handover.md`](backend-maintenance-handover.md)), `Featured` badge on the matching card |
+| `GET /site-config` | `{announcement, maintenance, featured}` | announcement strip in the owner's maintenance heads-up, full-page maintenance screen for everyone except the owner (PR #89 — see [`backend-maintenance-handover.md`](backend-maintenance-handover.md)), `Featured` badge on the matching card |
 | `PATCH /admin/settings` | also carries `limits`, and validates every featured id against the library (**422 `admin_featured_file_missing`**) | the panel redraws from the API's answer, and a save that fails says why |
 
 Two knobs the portal reads and never writes: `/admin/audit` has no delete, and
@@ -187,3 +187,25 @@ under `/admin`, and both require the ordinary student bearer token.
 - Known gap on the server, not the client: the `api_error_events` recorder in
   `main.py` still watches only `/auth/`, `/drive/` and `/admin/`, so a 5xx on
   the intake is invisible in the portal's Operations panel.
+
+## Account deletion (backend work still required)
+
+The Privacy Policy used to promise deletion "through the Help page" when no such
+route existed. That claim was removed from the frontend. Help & FAQ now offers
+a real **Request account deletion** action that opens the configured WhatsApp
+support channel with a ready-written request; the owner action is recorded in
+the audit log by the backend conventions above. There is deliberately no
+frontend button that pretends to delete an account.
+
+To make deletion self-service, the backend must add (and the frontend will then
+call) a contract like:
+
+| Step | Contract |
+| :--- | :--- |
+| Request | `DELETE /auth/me` with the ordinary student bearer token; owner/editor accounts require the existing TOTP challenge |
+| Response | `202` with `{status: "scheduled", completes_at}`, or `409` with `X-Error-Code: deletion_pending` |
+| Data | delete the user row, verification/reset codes, quota buckets, download events, intake submissions and the account-scoped admin audit references in one transaction |
+| Audit | write an `account.deletion_requested` entry in the same transaction, with the actor's email and the request time |
+| Safety | `/auth/logout`-style token revocation immediately; no `demo.*` token may reach the endpoint; rate-limit repeats |
+
+Until that exists, the frontend must not claim an in-app deletion feature.

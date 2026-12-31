@@ -33,8 +33,9 @@ import {
   jwtPayload,
   maybeRefreshSession,
   signOut,
+  tokenIsExpired,
 } from "@/lib/api";
-import { isDemoMode } from "@/lib/demo";
+import { isDemoMode } from "@/lib/demo-host";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import { Logo } from "./Logo";
 
@@ -180,6 +181,14 @@ export function AppShell({
     setQuerySuffix(suffix ? `?${suffix}` : "");
 
     const tok = getToken();
+    // An expired JWT must not pass the client gate and render the app until
+    // the first 401; sign out immediately instead (M11).
+    if (tok && tokenIsExpired(tok) && !demo) {
+      signOut();
+      resetAppShellSessionCache();
+      router.replace("/login");
+      return;
+    }
     if (!tok && !demo) {
       resetAppShellSessionCache();
       setIsAdmin(false);

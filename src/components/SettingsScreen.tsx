@@ -57,7 +57,7 @@ const BUCKET_META: Array<{
   {
     key: "papers",
     label: "Past Papers",
-    hint: "Secondary (MSCE/JCE) & Primary (PSLC)",
+    hint: "Secondary (MSCE/JCE) & Primary (PSLCE)",
     href: "/dashboard",
   },
   {
@@ -294,9 +294,9 @@ export function SettingsScreen() {
           <section className="card">
             <h3>Session</h3>
             <p className="hint">
-              Signing out removes your access token from this browser. Your
-              remaining daily download allowance stays safely tracked on the
-              server.
+              Signing out ends the session on the server, so other devices using
+              this account will need to sign in again. Your remaining daily
+              download allowance stays safely tracked on the server.
             </p>
             <div style={{ marginTop: 14 }}>
               <button
@@ -416,8 +416,8 @@ export function SettingsScreen() {
               <div style={{ minWidth: 0 }}>
                 <h2>Downloads on this device ({recent.length})</h2>
                 <p className="hint">
-                  Stored privately on this device each time a download
-                  finishes here.
+                  Stored privately on this device when you request a download
+                  here; your browser handles the transfer itself.
                 </p>
               </div>
               {recent.length > 0 && (

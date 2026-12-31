@@ -11,7 +11,7 @@ export default function NotFoundPage() {
           <p className="eyebrow">404 · Page not found</p>
           <h1 className="h2">That page isn&apos;t on this shelf</h1>
           <p className="sub">
-            Head back to Study Malawi to browse MSCE, JCE, and PSLC past papers,
+            Head back to Study Malawi to browse MSCE, JCE, and PSLCE past papers,
             marking keys, books, and notes.
           </p>
           <div className="btn-row" style={{ width: "100%" }}>

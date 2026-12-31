@@ -24,8 +24,9 @@ import {
   recordDownload,
   safeMessage,
 } from "@/lib/api";
-import { isDemoMode } from "@/lib/demo";
+import { isDemoMode } from "@/lib/demo-host";
 import { usePreviewHref } from "@/lib/navigation";
+import { ReportFileDialog } from "./ReportFileDialog";
 import {
   cn,
   formatSize,
@@ -56,7 +57,7 @@ function safePdfFilename(name: string): string {
 }
 
 function formatCategoryLabel(raw: string): string {
-  // Clarify the sorted `troy website` Marking Keys subfolder codes
+  // Clarify the Marking Keys folder codes returned by the Drime library
   if (raw === "MK MSCE Mock") return "MSCE Mock";
   if (raw === "MK JCE") return "JCE Maneb";
   return raw;
@@ -109,8 +110,8 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       case "primary":
         return {
           title: "Primary Papers",
-          subtitle: "Primary school PSLC past papers & textbooks — shared daily papers allowance.",
-          searchPlaceholder: "Search PSLC papers by subject or year…",
+          subtitle: "Primary school PSLCE past papers & textbooks — shared daily papers allowance.",
+          searchPlaceholder: "Search PSLCE papers by subject or year…",
           emptyNoun: "primary papers",
           filterHeading: "Primary folder",
         };
@@ -149,6 +150,9 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
   const [slowLoading, setSlowLoading] = useState(false);
   const [loadingMore, setLoadingMore] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [loadMoreError, setLoadMoreError] = useState<string | null>(null);
+  const [nextOffset, setNextOffset] = useState(0);
+  const [reportDoc, setReportDoc] = useState<DriveDoc | null>(null);
 
   const [quotaRaw, setQuotaRaw] = useState<QuotaResponse | null>(null);
   const [quotaBadge, setQuotaBadge] = useState<QuotaBadgeState>(null);
@@ -257,6 +261,18 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
 
   useEffect(() => {
     void refreshQuota();
+    // The download panel claims the allowance when the browser requests bytes,
+    // so re-read the counter when the student returns to the tab.
+    const onFocus = () => void refreshQuota();
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void refreshQuota();
+    };
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
   }, [refreshQuota]);
 
   // Load categories from `GET /drive/categories?section=...` (array of strings)
@@ -296,10 +312,12 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       const seq = ++loadSeqRef.current;
       if (append) {
         setLoadingMore(true);
+        setLoadMoreError(null);
       } else {
         setLoading(true);
         setSlowLoading(false);
         setErrorMsg(null);
+        setLoadMoreError(null);
       }
 
       const qs = new URLSearchParams({
@@ -331,10 +349,11 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
           return [...prev, ...batch.filter((d) => !seen.has(d.id))];
         });
 
-        const nextOffset = offset + batch.length;
+        const followingOffset = offset + batch.length;
+        setNextOffset(followingOffset);
         if (res.total !== null) {
           setTotalCount(res.total);
-          setHasMore(nextOffset < res.total && batch.length > 0);
+          setHasMore(followingOffset < res.total && batch.length > 0);
         } else {
           setTotalCount(null);
           setHasMore(batch.length === PAGE_SIZE);
@@ -348,7 +367,9 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
                 err,
                 "Couldn't load this shelf right now. Check your connection and try again.",
               );
-        setErrorMsg(msg);
+        // A failed later page must never discard what is already on screen.
+        if (append) setLoadMoreError(msg);
+        else setErrorMsg(msg);
       } finally {
         if (seq === loadSeqRef.current) {
           setLoading(false);
@@ -404,6 +425,9 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
 
   // Tickets are free; the download panel claims the allowance when the
   // browser actually requests the first bytes through the signed Drime URL.
+  // We cannot observe that claim from a static client, so never claim success:
+  // stop spending attempts at zero (the reproduced raw-JSON failure), and
+  // describe everything after the ticket as "requested".
   async function handleDownload(doc: DriveDoc) {
     if (downloadBusy) {
       showToast("One download at a time — finishing the current file first.");
@@ -473,13 +497,15 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
         category: doc.category || "",
         section: activeSection,
       });
-      showToast(`Download started: ${cleanDisplayTitle(doc.name)}`);
+      showToast(`Download requested: ${cleanDisplayTitle(doc.name)} — check your browser's downloads`);
+      void refreshQuota();
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) {
         void refreshQuota();
         const daily = isDailyLimitError(err);
-        // The download proxy's CORS policy does not expose Retry-After, so fall back
-        // to the known reset time (02:00 Malawi time / UTC midnight).
+        // The ticket request may refuse before a link exists. Fall back to the
+        // known reset time (02:00 Malawi time / UTC midnight) when the server
+        // does not send Retry-After.
         const retryAfter = err.retryAfter ?? (daily ? secondsUntilUtcMidnight() : undefined);
         const wait = waitPhrase(retryAfter);
         showToast(
@@ -743,7 +769,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
               href={withPreview(`/help?section=${encodeURIComponent(activeSection)}${debouncedQuery ? `&title=${encodeURIComponent(debouncedQuery)}` : ""}#request`)}
               className="rounded-full bg-linear-to-r from-brand-900 to-brand-500 px-4 py-2 text-xs font-semibold text-white shadow-sm transition hover:brightness-105"
             >
-              Request this {variant === "books" ? "book" : "paper"}
+              Request this {variant === "books" ? "book" : variant === "notes" ? "note" : variant === "marking_keys" ? "marking key" : "paper"}
             </Link>
           </div>
         </div>
@@ -755,6 +781,10 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
           {items.map((doc) => {
             const isThisBusy = activeDownloadId === doc.id;
             const wasStarted = downloadStartedIds.has(String(doc.id));
+            const allowanceLeft = quotaRaw
+              ? readQuotaBucket(quotaRaw, activeSection).left
+              : null;
+            const outOfAllowance = allowanceLeft !== null && allowanceLeft <= 0;
             const isFeatured = featuredIds.has(String(doc.id));
             const rawBytes = doc.size_bytes ?? doc.size;
             const sizeLabel = formatSize(rawBytes);
@@ -795,7 +825,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
                       )}
                       {wasStarted && (
                         <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
-                          Started
+                          Requested
                         </span>
                       )}
                     </div>
@@ -810,18 +840,31 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
                 </div>
 
                 <div className="flex items-center justify-between gap-3 border-t border-line/70 pt-2.5">
-                  <span className="text-xs font-medium text-neutral-500">
-                    {sizeLabel ? `${sizeLabel} · PDF` : "PDF"}
+                  <span className="inline-flex items-center gap-2 text-xs font-medium text-neutral-500">
+                    <span>{sizeLabel ? `${sizeLabel} · PDF` : "PDF"}</span>
+                    <button
+                      type="button"
+                      onClick={() => setReportDoc(doc)}
+                      aria-label={`Report a problem with ${cleanDisplayTitle(doc.name)}`}
+                      className="rounded-full px-2 py-0.5 text-[11px] font-semibold text-neutral-600 underline decoration-neutral-400 underline-offset-2 transition hover:text-brand-900"
+                    >
+                      Report
+                    </button>
                   </span>
 
                   <button
                     type="button"
-                    aria-disabled={isThisBusy}
-                    disabled={isThisBusy}
+                    aria-disabled={isThisBusy || outOfAllowance}
+                    disabled={isThisBusy || outOfAllowance}
+                    title={
+                      outOfAllowance
+                        ? "Today's allowance is used up — everything refills at 02:00 Malawi time"
+                        : undefined
+                    }
                     onClick={() => void handleDownload(doc)}
                     className={cn(
-                      "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition active:scale-[0.99]",
-                      wasStarted
+                      "inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-semibold transition active:scale-[0.99] disabled:cursor-not-allowed disabled:opacity-60",
+                      outOfAllowance || wasStarted
                         ? "border border-brand-700/30 bg-white text-brand-900 hover:bg-brand-700/8"
                         : "bg-linear-to-r from-brand-900 to-brand-500 text-white shadow-sm shadow-brand-700/20 hover:brightness-105",
                     )}
@@ -847,7 +890,13 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
                             d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"
                           />
                         </svg>
-                        <span>{wasStarted ? "Download again" : "Download"}</span>
+                        <span>
+                          {outOfAllowance
+                            ? "No downloads left"
+                            : wasStarted
+                              ? "Download again"
+                              : "Download"}
+                        </span>
                       </>
                     )}
                   </button>
@@ -858,16 +907,27 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
         </div>
       )}
 
-      {/* Load More Pagination */}
-      {!loading && !errorMsg && hasMore && (
-        <div className="mt-6 flex justify-center">
+      <ReportFileDialog doc={reportDoc} onClose={() => setReportDoc(null)} />
+
+      {/* Load More Pagination — a failed later page keeps the loaded list. */}
+      {!loading && !errorMsg && (hasMore || loadMoreError) && (
+        <div className="mt-6 flex flex-col items-center gap-2">
+          {loadMoreError && (
+            <p role="alert" className="text-xs font-medium text-red-700">
+              Couldn&apos;t load more files: {loadMoreError}
+            </p>
+          )}
           <button
             type="button"
             disabled={loadingMore}
-            onClick={() => void fetchPage(items.length, true)}
+            onClick={() => void fetchPage(nextOffset || items.length, true)}
             className="rounded-full border border-line bg-field px-6 py-2.5 text-xs font-semibold text-neutral-800 transition hover:border-brand-700/40 hover:bg-white disabled:opacity-60"
           >
-            {loadingMore ? "Loading more…" : "Load more files"}
+            {loadingMore
+              ? "Loading more…"
+              : loadMoreError
+                ? "Try again"
+                : "Load more files"}
           </button>
         </div>
       )}

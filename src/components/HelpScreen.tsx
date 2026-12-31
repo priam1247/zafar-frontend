@@ -21,7 +21,7 @@ const FAQ_ITEMS: Array<{ id: string; q: string; a: string }> = [
   {
     id: "limits",
     q: "How many files can I download each day?",
-    a: "Each shelf has its own daily allowance enforced by the server (see Today's allowances on this page). Secondary (MSCE/JCE) and Primary (PSLC) past papers share the Past Papers allowance. Everything is 100% free.",
+    a: "Each shelf has its own daily allowance enforced by the server (see Daily download allowances on this page). Secondary (MSCE/JCE) and Primary (PSLCE) past papers share the Past Papers allowance. Everything is 100% free.",
   },
   {
     id: "reset",
@@ -31,7 +31,7 @@ const FAQ_ITEMS: Array<{ id: string; q: string; a: string }> = [
   {
     id: "interrupted",
     q: "What happens if my network drops mid-download?",
-    a: "The file is checked before it is saved, so a dropped connection shows a message instead of saving a broken file. Tap Download again when you are back online — the daily allowance is charged once when the transfer starts, not when a ticket is requested.",
+    a: "Your browser handles the download once the library issues a short-lived link. If the connection drops, check your browser's downloads and tap Download again when you are back online — the daily allowance is claimed when the transfer starts, not when the ticket is requested.",
   },
   {
     id: "gmail",
@@ -52,7 +52,7 @@ const FAQ_ITEMS: Array<{ id: string; q: string; a: string }> = [
 
 const SECTION_OPTIONS: Array<{ value: ShelfSection; label: string }> = [
   { value: "papers", label: "Past Papers — Secondary (MSCE / JCE)" },
-  { value: "primary", label: "Past Papers — Primary (PSLC)" },
+  { value: "primary", label: "Past Papers — Primary (PSLCE)" },
   { value: "books", label: "Books" },
   { value: "notes", label: "Notes" },
   { value: "marking-keys", label: "Marking Keys" },
@@ -224,7 +224,7 @@ export function HelpScreen() {
           <section id="request" className="card paper">
             <h2>Ask for a missing file</h2>
             <p className="hint">
-              Tell us which MSCE, JCE, or PSLC paper, marking key, or textbook
+              Tell us which MSCE, JCE, or PSLCE paper, marking key, or textbook
               is missing. Requests go straight to the editors&apos; upload list.
             </p>
 
@@ -323,6 +323,31 @@ export function HelpScreen() {
                   {submitting ? "Sending…" : "Send request"}
                 </button>
               </form>
+            )}
+          </section>
+
+          <section className="card" id="delete-account">
+            <h2>Request account deletion</h2>
+            <p className="hint" style={{ marginTop: 6 }}>
+              There is no self-service delete button in the app yet. The team
+              can permanently delete your account and its records on request;
+              the action is recorded in the administrator audit log.
+            </p>
+            {SUPPORT_WHATSAPP ? (
+              <a
+                className="btn btn-outline btn-sm"
+                style={{ marginTop: 12, textDecoration: "none" }}
+                target="_blank"
+                rel="noopener noreferrer"
+                href={`https://wa.me/${encodeURIComponent(SUPPORT_WHATSAPP)}?text=${encodeURIComponent("Hello Study Malawi, please permanently delete my account and its data.")}`}
+              >
+                Open support chat with a ready message
+              </a>
+            ) : (
+              <p className="hint" style={{ marginTop: 10, color: "var(--danger)" }}>
+                The support contact has not been published in this build, so
+                deletion requests cannot be sent through the app yet.
+              </p>
             )}
           </section>
         </div>

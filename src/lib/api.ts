@@ -4,19 +4,14 @@
  * the signed Drime download proxy (`/dl/drime/…`, Cloudflare Worker to the
  * panel). The library is Drime-only; the `/drive/*` URL prefix is kept.
  *
- * Compatible with Cloudflare Pages static export (`output: "export"`):
+ * Compatible with Cloudflare Workers static assets (`output: "export"`):
  *  - Direct CORS calls to `API_BASE_URL` (only `?api=` on localhost overrides it)
  *  - JWT storage in `localStorage` / `sessionStorage` (`zafar_token`, `zafar_me`)
  *  - Per-account recent download tracking
  *  - Cold-start `/health` warm-up, 45s catalogue timeout + retry, 60s ticket timeout
  */
 
-import {
-  clearDemoSession,
-  handleDemoRequest,
-  initDemoFromLocation,
-  isDemoToken,
-} from "./demo";
+import { clearDemoSession, isDemoToken } from "./demo-host";
 import { waitPhrase } from "./utils";
 
 export const DEFAULT_API_BASE_URL =
@@ -133,14 +128,7 @@ export type UserProfileOut = {
 };
 
 /** bcrypt only reads the first 72 UTF-8 bytes of a password (`schemas.py`). */
-export const BCRYPT_MAX_PASSWORD_BYTES = 72;
-
-export function utf8ByteLength(value: string): number {
-  if (typeof TextEncoder !== "undefined") {
-    return new TextEncoder().encode(value).length;
-  }
-  return encodeURIComponent(value).replace(/%[A-F\d]{2}/g, "U").length;
-}
+export { BCRYPT_MAX_PASSWORD_BYTES, utf8ByteLength } from "./validation";
 
 export type RecentDownload = {
   id: string;
@@ -234,7 +222,7 @@ export function getApiBaseUrl(): string {
 
 export function getToken(): string | null {
   if (typeof window === "undefined") return null;
-  initDemoFromLocation();
+  // Pure read: demo activation happens once at module load (./demo-host.ts).
   try {
     return (
       window.localStorage.getItem(TOKEN_KEY) ||
@@ -273,6 +261,8 @@ export function clearToken() {
 }
 
 export function signOut() {
+  // Invalidate any in-flight token refresh so it cannot restore a session.
+  sessionGeneration += 1;
   const tok = getToken();
   // Fire-and-forget server-side revocation (`POST /auth/logout` bumps
   // `tokens_valid_from` so every pre-existing token on shared devices dies).
@@ -287,6 +277,7 @@ export function signOut() {
     ).catch(() => {});
   }
   clearToken();
+  profileCache = null;
   adminWhoamiInflight = null;
   if (typeof window === "undefined") return;
   try {
@@ -352,6 +343,12 @@ export function jwtPayload(token?: string | null): Record<string, unknown> | nul
   } catch {
     return null;
   }
+}
+
+/** Client-side expiry check so an expired token never gates the app (M11). */
+export function tokenIsExpired(token?: string | null): boolean {
+  const exp = jwtPayload(token)?.exp;
+  return typeof exp === "number" && exp * 1000 <= Date.now();
 }
 
 export function firstName(): string {
@@ -575,6 +572,14 @@ export function submitRequestErrorMessage(err: unknown): string {
   return "That did not reach the library. Try again in a moment.";
 }
 
+const RESPONSE_SETTLE = Symbol.for("zafar.fetch.settle");
+type TimedResponse = Response & { [RESPONSE_SETTLE]?: () => void };
+
+/** Release a fetch timeout once its response body has been consumed (V16). */
+export function settleFetchResponse(res: Response) {
+  (res as TimedResponse)[RESPONSE_SETTLE]?.();
+}
+
 export async function fetchWithTimeout(
   url: string,
   options: RequestInit = {},
@@ -585,13 +590,25 @@ export async function fetchWithTimeout(
   const abortFromCaller = () => controller.abort(callerSignal?.reason);
   if (callerSignal?.aborted) abortFromCaller();
   else callerSignal?.addEventListener("abort", abortFromCaller, { once: true });
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const settle = () => {
+    clearTimeout(timer);
+    callerSignal?.removeEventListener("abort", abortFromCaller);
+  };
+  // The timer must stay armed while the body is being read: a connection that
+  // stalls after headers used to leave a spinner with no timeout at all.
+  const timer = setTimeout(() => {
+    settle();
+    controller.abort();
+  }, timeoutMs);
   try {
-    return await fetch(url, {
+    const res = await fetch(url, {
       ...options,
       signal: controller.signal,
     });
+    Object.defineProperty(res, RESPONSE_SETTLE, { value: settle, configurable: true });
+    return res;
   } catch (err) {
+    settle();
     if (callerSignal?.aborted) throw err;
     if (err && typeof err === "object" && (err as { name?: string }).name === "AbortError") {
       throw new ApiError(
@@ -600,9 +617,6 @@ export async function fetchWithTimeout(
       );
     }
     throw err;
-  } finally {
-    clearTimeout(timer);
-    callerSignal?.removeEventListener("abort", abortFromCaller);
   }
 }
 
@@ -612,6 +626,8 @@ async function apiFetchRaw(
   timeoutMs = REQUEST_TIMEOUT_MS,
 ): Promise<Response> {
   if (isDemoToken(getToken())) {
+    // The 700-line fake-data sandbox is only fetched in demo mode.
+    const { handleDemoRequest } = await import("./demo");
     return handleDemoRequest(path, options);
   }
   return fetchWithTimeout(`${getApiBaseUrl()}${path}`, options, timeoutMs);
@@ -637,7 +653,18 @@ function apiErrorFromResponse(res: Response, data: unknown): ApiError {
 }
 
 async function parseJsonResponse<T>(res: Response): Promise<T> {
-  const data = await res.json().catch(() => ({}));
+  let data: unknown;
+  try {
+    data = await res.json();
+  } catch {
+    settleFetchResponse(res);
+    // A 200 carrying HTML was previously read as {} and crashed consumers.
+    throw new ApiError("The server sent an unreadable response.", {
+      status: res.ok ? 502 : res.status,
+      code: "invalid_response",
+    });
+  }
+  settleFetchResponse(res);
   if (!res.ok) throw apiErrorFromResponse(res, data);
   return data as T;
 }
@@ -742,8 +769,9 @@ export async function postJSON<T = Record<string, unknown>>(
 
 /**
  * `/auth/login` uses FastAPI's form body (`email` and/or `username` + `password` + optional `totp_code`).
- * Sending both `email` and `username` set to the identifier guarantees compatibility whether
- * the deployed FastAPI route uses custom `Form(email)` or standard `OAuth2PasswordRequestForm(username)`.
+ * `POST /auth/login` accepts both `email` and `username` set to the identifier,
+ * `password`, and an optional `totp_code` (verified backend contract, see
+ * docs/backend-must-do-maintenance.md MUST 27).
  */
 export async function postForm<T = Record<string, unknown>>(
   path: string,
@@ -766,7 +794,7 @@ export async function postForm<T = Record<string, unknown>>(
   return parseJsonResponse<T>(res);
 }
 
-/** Synchronous cache peek so the maintenance gate can decide on first paint. */
+/** Synchronous cache peek that seeds the maintenance gate right after mount. */
 export function peekSiteConfig(): SiteConfig | null {
   if (typeof window === "undefined") return null;
   try {
@@ -816,6 +844,7 @@ export async function fetchSiteConfig(force = false): Promise<SiteConfig | null>
  * 12-hour JWT via `POST /auth/refresh` once it enters the last third of its life.
  */
 let refreshInflight: Promise<void> | null = null;
+let sessionGeneration = 0;
 
 export async function maybeRefreshSession(): Promise<void> {
   const tok = getToken();
@@ -831,6 +860,7 @@ export async function maybeRefreshSession(): Promise<void> {
   // Backend allows refresh in the last third of life (e.g. >= 480 min of 720 min)
   if (age < (lifetime * 2) / 3 || nowSec >= exp) return;
   if (refreshInflight) return refreshInflight;
+  const generation = sessionGeneration;
 
   refreshInflight = (async () => {
     try {
@@ -844,7 +874,9 @@ export async function maybeRefreshSession(): Promise<void> {
       );
       if (res.status === 200) {
         const body = await parseJsonResponse<{ access_token?: string }>(res);
-        if (body?.access_token) {
+        // Only save if this exact token is still active and no sign-out
+        // happened while the refresh was in flight.
+        if (body?.access_token && generation === sessionGeneration && getToken() === tok) {
           const inLocal =
             typeof window !== "undefined" &&
             Boolean(window.localStorage.getItem(TOKEN_KEY));
@@ -860,9 +892,19 @@ export async function maybeRefreshSession(): Promise<void> {
   return refreshInflight;
 }
 
-export async function fetchCurrentUserProfile(): Promise<UserProfileOut | null> {
+let profileCache: { token: string; promise: Promise<UserProfileOut | null> } | null = null;
+
+/** One `/auth/me` request per token, shared by AppShell and HomeScreen (M11). */
+export function fetchCurrentUserProfile(): Promise<UserProfileOut | null> {
   const tok = getToken();
-  if (!tok) return null;
+  if (!tok) return Promise.resolve(null);
+  if (profileCache?.token === tok) return profileCache.promise;
+  const promise = fetchProfile(tok);
+  profileCache = { token: tok, promise };
+  return promise;
+}
+
+async function fetchProfile(tok: string): Promise<UserProfileOut | null> {
   try {
     const res = await apiFetchRaw(
       "/auth/me",
@@ -969,9 +1011,12 @@ export async function fetchAdminWhoami(
         },
         8000,
       );
+      const definitive = res.status === 200 || res.status === 401 || res.status === 403;
       const data =
         res.status === 200 ? await parseJsonResponse<AdminWhoami>(res) : null;
-      if (typeof window !== "undefined") {
+      if (!definitive) settleFetchResponse(res);
+      // A 503 / network blip must not be cached as "no role" for five minutes.
+      if (definitive && typeof window !== "undefined") {
         try {
           window.sessionStorage.setItem(
             ADMIN_WHOAMI_KEY,
@@ -1041,6 +1086,7 @@ export async function fetchDriveThumbnailBlob(
   if (res.status === 401) handleUnauthorized();
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
+    settleFetchResponse(res);
     throw apiErrorFromResponse(res, data);
   }
 
@@ -1064,6 +1110,7 @@ export async function fetchDriveThumbnailBlob(
     });
   }
   const blob = await res.blob();
+  settleFetchResponse(res);
   if (!blob.size || blob.size > 1_000_000) {
     throw new ApiError("The preview was empty or larger than expected.", {
       status: 502,
@@ -1164,6 +1211,7 @@ export async function adminFetch(
   if (res.status === 401) handleUnauthorized();
   if (!res.ok) {
     const data = await res.json().catch(() => ({}));
+    settleFetchResponse(res);
     throw apiErrorFromResponse(res, data);
   }
   return res;
@@ -1196,7 +1244,10 @@ export async function adminRequest<T = unknown>(
     },
     opts?.timeout ?? REQUEST_TIMEOUT_MS,
   );
+  // Same 401 handling as authGet/authPostJSON/adminFetch (L2).
+  if (res.status === 401) handleUnauthorized();
   if (res.status === 204) {
+    settleFetchResponse(res);
     return { data: {} as T, total: null };
   }
   const rawTotal = res.headers?.get?.("X-Total-Count");

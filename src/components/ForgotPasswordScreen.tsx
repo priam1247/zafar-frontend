@@ -9,17 +9,10 @@ import { OtpInput, OTP_CODE_LENGTH, type OtpInputHandle } from "./OtpInput";
 import { ErrorLine, PasswordField, Spinner, TextField } from "./AuthFields";
 import { SuccessScreen } from "./SuccessScreen";
 import { useToast } from "./ToastProvider";
-import {
-  ApiError,
-  BCRYPT_MAX_PASSWORD_BYTES,
-  friendlyAuthError,
-  postJSON,
-  utf8ByteLength,
-} from "@/lib/api";
+import { ApiError, friendlyAuthError, postJSON } from "@/lib/api";
+import { EMAIL_RE, passwordError as validatePassword } from "@/lib/validation";
 import { getPendingEmail, setPendingAuth } from "@/lib/pending-auth";
 import { usePreviewHref } from "@/lib/navigation";
-
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 /**
  * Self-service Forgot / Reset Password flow on the Study Malawi blueprint:
@@ -93,14 +86,9 @@ export function ForgotPasswordScreen() {
       otpRef.current?.shake();
       hasErr = true;
     }
-    if (newPassword.length < 8) {
-      setPasswordError("Password must be at least 8 characters");
-      hasErr = true;
-    } else if (
-      newPassword.length > 128 ||
-      utf8ByteLength(newPassword) > BCRYPT_MAX_PASSWORD_BYTES
-    ) {
-      setPasswordError("Password must be at most 72 characters (or 72 bytes)");
+    const pwErr = validatePassword(newPassword);
+    if (pwErr) {
+      setPasswordError(pwErr);
       hasErr = true;
     }
     if (confirmPassword !== newPassword) {

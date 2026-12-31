@@ -49,7 +49,10 @@ function sectionInfo(id: HomeSummarySection): SectionInfo {
 
 function featuredHref(doc: HomeFeatured): string {
   const base = sectionInfo(doc.section).href;
-  const title = doc.name.replace(/\.pdf$/i, "").replace(/_/g, " ").trim();
+  // The catalogue search is a substring match on the raw file name, so keep
+  // underscores exactly as stored — turning them into spaces produces an empty
+  // shelf for names like AGRIC_FORM_4.pdf. Display titles may stay pretty.
+  const title = doc.name.replace(/\.pdf$/i, "").trim();
   return `${base}${base.includes("?") ? "&" : "?"}q=${encodeURIComponent(title)}`;
 }
 
@@ -168,7 +171,7 @@ export function HomeScreen() {
   const [summaryFailed, setSummaryFailed] = useState(false);
 
   useEffect(() => {
-    setName(firstName());
+    setName(firstName() || "Student");
     setToday(formatDate(new Date()));
     let live = true;
     void fetchCurrentUserProfile().then((profile) => {
@@ -189,6 +192,18 @@ export function HomeScreen() {
     })
       .then((data) => {
         if (!live) return;
+        // A 200 carrying the wrong shape used to crash the whole page.
+        const valid =
+          data &&
+          typeof data === "object" &&
+          data.sections &&
+          typeof data.sections === "object" &&
+          Array.isArray(data.featured);
+        if (!valid) {
+          setSummary(null);
+          setSummaryFailed(true);
+          return;
+        }
         setSummary(data);
         setSummaryFailed(false);
       })
@@ -209,7 +224,7 @@ export function HomeScreen() {
         <section className="home-greeting" aria-label="Welcome">
           <div>
             <p className="home-eyebrow">Study Malawi library</p>
-            <h1>Moni, {name}</h1>
+            <h2 className="home-greeting-title">Moni, {name}</h2>
             {today && <p className="home-date">{today}</p>}
           </div>
           <span className="home-greet-icon" aria-hidden="true"><LibraryBig size={24} /></span>
@@ -231,7 +246,7 @@ export function HomeScreen() {
               <span className="home-category-icon"><School size={22} aria-hidden="true" /></span>
               <span className="home-category-copy">
                 <strong>Secondary school</strong>
-                <small>MSCE and JCE past papers{materialCount(summary?.sections.papers)}</small>
+                <small>MSCE and JCE past papers{materialCount(summary?.sections?.papers)}</small>
               </span>
               <ArrowRight size={18} aria-hidden="true" />
             </Link>
@@ -239,7 +254,7 @@ export function HomeScreen() {
               <span className="home-category-icon primary"><GraduationCap size={22} aria-hidden="true" /></span>
               <span className="home-category-copy">
                 <strong>Primary school</strong>
-                <small>Primary past papers{materialCount(summary?.sections.primary)}</small>
+                <small>Primary past papers{materialCount(summary?.sections?.primary)}</small>
               </span>
               <ArrowRight size={18} aria-hidden="true" />
             </Link>

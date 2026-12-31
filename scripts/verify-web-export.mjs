@@ -1,9 +1,9 @@
 #!/usr/bin/env node
 /**
- * Verifies that `./web` contains a complete, non-error Next.js static export
- * whose newest source file in `src/` or `public/` is not newer than `web/index.html`
- * when building locally, and validates every required HTML route + Cloudflare
- * edge file before Cloudflare Workers Builds uploads `./web`.
+ * Verifies that `./web` contains a complete, non-error Next.js static export:
+ * every required HTML route, Cloudflare edge file and static chunk must exist
+ * before Cloudflare Workers Builds uploads `./web`. It checks file existence,
+ * not file ages; CI compares the whole rebuilt tree (see .github/workflows/tests.yml).
  */
 
 import fs from "node:fs";

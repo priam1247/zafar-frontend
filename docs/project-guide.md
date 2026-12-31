@@ -14,7 +14,7 @@
 
 - **Modern Auth Flow** — Email & password sign-in, Google Identity Services (`Continue with Google` ID-token exchange), 6-digit OTP email verification with paste & auto-submit, password recovery, automatic TOTP 2FA challenge for owner accounts, silent 12h session renewal (`POST /auth/refresh`), and server-side token revocation on sign-out (`POST /auth/logout`).
 - **Sorted Five-Section Library Catalogue** — Connected to the sorted Drime library hierarchy across **Past Papers** (`MSCE Maneb`, `MSCE Mock`, `JCE Maneb`, `JCE Mock`), **Primary** (`PSLC Maneb`), **Books** (`Form 1`–`Form 4`), **Notes** (15 subject folders), and **Marking Keys** (`MSCE Maneb`, `MK MSCE Mock`, `MK JCE`, `JCE Mock Exams`), with instant search, subfolder filter pills, and `X-Total-Count` totals.
-- **Honest Daily Allowances** — Server-backed per-section limits (`GET /auth/quota`) that reset nightly at **02:00 Malawi time (`00:00 UTC`)**. Files are fetched through signed Drime download links and saved only after the response is validated, so a `429`/`403`/`502` shows the server's real message instead of saving an error page; the allowance is claimed when a transfer starts and retries on the same ticket are idempotent.
+- **Honest Daily Allowances** — Server-backed per-section limits (`GET /auth/quota`) that reset nightly at **02:00 Malawi time (`00:00 UTC`)**. At zero remaining, Download is disabled with the reset time; otherwise the app requests a short-lived ticket and hands the signed Drime link to the browser's download manager (no client-side integrity check). The allowance is claimed when the transfer starts, so the app refreshes the counter after a request and on tab focus, and labels history as "Requested" rather than "Downloaded".
 - **Account & Support** — Editable display name (`PATCH /auth/name`), local device download history scoped per account (`Settings`), live daily-limit table (`Help & FAQ`), and a missing-paper request form (`POST /requests`).
 - **Full-Page Maintenance Mode** — When the owner enables maintenance, everyone except the owner sees the same calm, hopeful full-page screen; sign-in stays available and lands on that screen instead of `/home`. The backend independently returns a `503` backstop for library/admin routes while keeping `/auth/*` live; the reconciled two-sided contract is in [`backend-maintenance-handover.md`](backend-maintenance-handover.md).
 - **Role-Gated Admin Portal (`/admin`)** — Phone-first operational console for `owner`, `editor`, and `viewer` roles covering Overview KPIs, User & Role Management, Moderation Queues, Site Announcements/Maintenance, Security Audit Logs, Drime library health (`GET /drive/health`), and Signed CSV Exports.
@@ -27,7 +27,7 @@
 | Layer | Technology | Role |
 | :--- | :--- | :--- |
 | **Frontend** | Next.js 16 (App Router, `output: "export"`), React 19, TypeScript 5.9 | Pre-rendered static HTML/CSS/JS exported into `web/` |
-| **Styling & Motion** | Tailwind CSS v4, Motion (`motion/react`), self-hosted Bricolage Grotesque + Public Sans | Flat Study Malawi system: froth canvas (`#f8fcff`), blaqua ink (`#013330`), aquatic accent (`#1cb5b0`), no gradients or shadows, label-over-input fields |
+| **Styling & Motion** | Tailwind CSS v4, Motion (`motion/react`), self-hosted Bricolage Grotesque + Public Sans | Flat Study Malawi system: canvas (`#f4f5f3`), ink (`#171717`), aquatic accents (`#1d7390` / `#16607a`), no gradients or shadows, label-over-input fields |
 | **Edge Hosting** | Cloudflare Workers Static Assets (`wrangler.jsonc` → `./web`) | Serves `https://studymw.netlibrary.dpdns.org` with `_headers` & `_redirects` |
 | **Download Streamer** | Separate `download-proxy` Cloudflare Worker (`worker.js`, its own repo) | Proxies short-lived HMAC-signed `/dl/drime/…` links to the Drime panel, which serves the bytes and claims the allowance |
 | **Backend API** | FastAPI on Koyeb | Auth, OTP verification, Google token verification, quotas, catalogue & admin routes |
@@ -103,4 +103,32 @@ npm start
 
 - **No Client Secrets in Repo** — Google Sign-In uses public ID-token verification (`POST /auth/google`); automated tests scan `src/` and `web/` to block any `GOCSPX-` secret or private key.
 - **Locked Production API Origin** — The `?api=` override is strictly restricted to `localhost` / `127.0.0.1` so tokens can never be exfiltrated on production links.
-- **Hardened Edge Headers** — `public/_headers` enforces `X-Frame-Options: DENY`, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Robots-Tag: noindex, nofollow` on `/admin`, and immutable caching on `/_next/static/*`.
+- **Hardened Edge Headers** — generated from `scripts/edge-config.mjs`: `X-Frame-Options: DENY` and a `Content-Security-Policy` with `frame-ancestors 'none'` on **every** route, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, HSTS, `Permissions-Policy`, `X-Robots-Tag: noindex, nofollow` on `/admin`, `Cache-Control: no-store` for the portal, `no-cache` for every HTML route, and immutable caching for `/_next/static/*`.
+
+---
+
+## Release gates
+
+| Gate | What it proves |
+| :--- | :--- |
+| GitHub Actions `app` | `npm run typecheck`, `npm run lint`, a full-tree `./web` rebuild comparison, then `npm test` |
+| Cloudflare Workers Builds | uploads the freshly committed `./web` static export |
+| `npm run build` | regenerates `./web` from source and verifies the export **and** the generated edge files (`scripts/edge-config.mjs`) |
+
+The Vercel PR status is intentionally ignored: the app deploys on Cloudflare.
+`main` has no branch protection yet — enabling "Require status checks to pass"
+for `app` is a GitHub-side setting (the current integration token cannot change
+branch-protection rules), and is recommended so CI cannot be bypassed.
+
+## Known backend-dependent work (frontend deliberately does not fake it)
+
+- **Self-service account deletion**: contract in [`admin-portal.md`](admin-portal.md); Help & FAQ currently opens the configured support channel.
+- **Broadcast idempotency / job status**: the owner panel now treats every failed send as "status unknown" and requires an explicit acknowledgement before another send; an `Idempotency-Key` plus `202` job polling belongs to the backend.
+- **Admin paging**: moderation and audit lists show the first 50 with an honest notice; paging needs backend `offset`/total support.
+- **Featured links by file ID** and **second-signup password handling** are backend contract changes; the frontend keeps raw-name queries and states the first-password rule plainly.
+
+Because this is a static export, `/` renders the public Login landing page on
+first paint for crawlers and no-JS visitors; protected pages show a neutral
+"Checking the library…" state until the site config is known, so closed-site
+content cannot flash. `/` is intentionally covered by the maintenance gate so
+signed-in and signed-out visitors see the same maintenance experience.

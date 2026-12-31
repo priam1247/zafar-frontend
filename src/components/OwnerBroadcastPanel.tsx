@@ -47,13 +47,24 @@ const SECTION_LABELS: Record<FileSection, string> = {
 };
 
 function errorText(error: unknown): string {
+  // Used for uploads and file searches only — these are safe to retry and have
+  // nothing to do with mass email delivery.
   if (error instanceof ApiError) {
-    if (error.timeout) {
-      return "The request timed out. Check whether it completed before attempting another send; the server may already have emailed recipients.";
-    }
-    return error.message || "The request failed. Please try again.";
+    return error.timeout
+      ? "The request timed out. Check your connection and try again."
+      : error.message || "The request failed. Please try again.";
   }
   return "Could not reach the server. Check your connection and try again.";
+}
+
+function sendErrorText(error: unknown): string {
+  // ANY failure of a mass-email request is ambiguous: the server may have
+  // started mailing before the connection dropped. Never say "try again".
+  const detail =
+    error instanceof ApiError && error.message
+      ? ` (${error.message})`
+      : "";
+  return `We can't confirm whether this send finished${detail}. Do not resend yet: the server may already have emailed recipients. Check the broadcast status first, and only allow another send if you are sure.`;
 }
 
 function fileLabel(file: BroadcastFile): string {
@@ -79,6 +90,7 @@ export function OwnerBroadcastPanel() {
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [sending, setSending] = useState(false);
   const [sendError, setSendError] = useState("");
+  const [sendBlocked, setSendBlocked] = useState(false);
   const [result, setResult] = useState<BroadcastResult | null>(null);
   const uploadInputRef = useRef<HTMLInputElement>(null);
   const fileRequestRef = useRef(0);
@@ -158,7 +170,8 @@ export function OwnerBroadcastPanel() {
     body.trim().length > 0 &&
     body.trim().length <= 10_000 &&
     !imageBusy &&
-    !sending;
+    !sending &&
+    !sendBlocked;
 
   async function uploadImage(file: File | undefined) {
     if (!file) return;
@@ -224,6 +237,7 @@ export function OwnerBroadcastPanel() {
     if (!canSubmit) return;
     setSending(true);
     setSendError("");
+    setSendBlocked(false);
     setResult(null);
     try {
       const payload: {
@@ -253,7 +267,8 @@ export function OwnerBroadcastPanel() {
       setConfirmOpen(false);
     } catch (error) {
       setConfirmOpen(false);
-      setSendError(errorText(error));
+      setSendBlocked(true);
+      setSendError(sendErrorText(error));
     } finally {
       setSending(false);
     }
@@ -421,7 +436,6 @@ export function OwnerBroadcastPanel() {
         )}
       </div>
 
-      {sendError && <p className="state alert" role="alert">{sendError}</p>}
       {result && (
         <div className={result.deferred > 0 || result.failed > 0 ? "state warn" : "state ok"} role="status">
           <strong>Broadcast finished</strong>
@@ -429,6 +443,20 @@ export function OwnerBroadcastPanel() {
             Sent to {result.sent} of {result.recipients} recipients · {result.failed} failed · {result.deferred} held back
           </p>
           {result.deferred > 0 && <p style={{ margin: "4px 0 0" }}>The remaining emails were held back by today&apos;s shared sending limit. Do not resend unless you intend to email everyone again.</p>}
+        </div>
+      )}
+
+      {sendBlocked && (
+        <div className="stack-sm" role="status" style={{ borderLeft: "3px solid var(--danger)", paddingLeft: 12 }}>
+          <p className="hint" style={{ color: "var(--danger)" }}>{sendError}</p>
+          <button
+            type="button"
+            className="btn btn-outline btn-sm"
+            style={{ alignSelf: "flex-start" }}
+            onClick={() => { setSendBlocked(false); setSendError(""); }}
+          >
+            I checked — allow another send
+          </button>
         </div>
       )}
 
