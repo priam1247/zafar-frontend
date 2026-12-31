@@ -8,7 +8,7 @@ divide the work into phases". Audits: `Verdict.md` (V1–V26) and `1-Verdict.md`
 
 | Case | Decision taken |
 | :--- | :--- |
-| H1/V8/V21/L6 want `web/` untracked; committed `web/` is a standing decision | Keep the committed snapshot **and** make `npm run build` regenerate it from source on every deploy; CI snapshots the tree, rebuilds and compares **all 114 files**. Penetration-tested: a changed UI string with stale chunks fails CI. |
+| H1/V8/V21/L6 want `web/` untracked; committed `web/` is a standing decision | Keep the committed snapshot **and** make `npm run build` regenerate it from source on every deploy; CI snapshots the tree, rebuilds and compares **all 115 files**. Penetration-tested: a changed UI string with stale chunks fails CI. |
 | V21/L6 want a full README + LICENSE; README is minimal, "not open source project for anyone" | Keep the 15-line README, no LICENSE, implementation docs in `docs/*.md`. |
 | M1 wants `/` unblocked; `/` blocked during maintenance is a standing decision | Keep `/` blocked (signed-in/out see the same page); `/login` stays open. Remove the unverified JWT-role fallback, and show a neutral "Checking the library…" state on protected routes so content cannot flash. |
 | M1 wants first-paint blocking; static export cannot know server config | Static HTML for `/` keeps its public Login landing page; protected routes resolve immediately from cached config, otherwise render the neutral checking state. Documented in `project-guide.md`. |
@@ -28,13 +28,13 @@ V7/H2 policy rewrite and deletion-request channel; V20/M10/H3 single-source edge
 
 ## Phase 3 — Guard the fixes (done)
 
-V9/M6 13 behaviour tests importing real modules (`validation.ts`, `settings-diff.ts`, `utils.ts`, `demo-host.ts`, edge config) plus real HTTP responses from `server.js`; the copy-cat sorting test and prototype-pinning test were deleted. M7/V24 ESLint (`eslint-config-next` + jsx-a11y) in CI, `npm audit` 0 vulnerabilities after removing unused jsdom, patch-level dependency updates. M9 demo sandbox split into `demo-host.ts` (tiny) + dynamically imported `demo.ts` (13 KB chunk, never in a page's first load); `getToken()` is now pure. M11 profile dedupe, expiry check, refresh on focus; L2 shared validation module + `adminRequest` 401 parity; L3 stale comments/legacy key.
+V9/M6 13 behaviour tests (18 static-export/HTTP checks today, 31 total) importing real modules (`validation.ts`, `settings-diff.ts`, `utils.ts`, `demo-host.ts`, edge config) plus real HTTP responses from `server.js`; the copy-cat sorting test and prototype-pinning test were deleted. M7/V24 ESLint (`eslint-config-next` + jsx-a11y) in CI, `npm audit` 0 vulnerabilities after removing unused jsdom, patch-level dependency updates. M9 demo sandbox split into `demo-host.ts` (tiny) + dynamically imported `demo.ts` (13 KB chunk, never in a page's first load); `getToken()` is now pure. M11 profile dedupe, expiry check, refresh on focus; L2 shared validation module + `adminRequest` 401 parity; L3 stale comments/legacy key.
 
 ## Phase 4 — Repository hygiene (done)
 
 V21/M8 prototypes removed; V22 docs corrected and historical prompts/records moved to `docs/archive/`; L6 doc hygiene; V23 release gates documented.
 
-## Post-merge change (current branch)
+## Report removal (PR #94, merged)
 
 Removed every trace of file reporting from the shipped app: `ReportFileDialog.tsx`
 deleted, the Report button and `reportDoc` state removed from `ShelfScreen.tsx`,
@@ -50,13 +50,13 @@ exists anywhere in `src/`, and admin-portal docs rewritten for the single
 The two later audits (`1-Verdict-no-sugar-coating.md`,
 `Zafar-frontend-and-backend-audit.md`) are pinned to frontend `a6ce7e6` and
 backend `084bc731c`; they exclude `origin/arena/*` branches and later commits.
-Their `ReportFileDialog` / `/reports` traces are obsolete on this branch. The
-frontend half of their findings is fixed here; backend findings are left to the
-backend owner.
+Their `ReportFileDialog` / `/reports` traces are obsolete on the current build
+(`main` at `859449e`). The frontend half of their findings was fixed in PR #94;
+backend findings are left to the backend owner.
 
 | Area | Frontend change |
 | :--- | :--- |
-| False claims (F-006/AU02/AU11/LB01 and others) | Removed the invented "signed admin export", "All 5 shelves verified", "check the broadcast status", accurate GIS script timing, accurate search-term collection, accurate storage and deletion copy, `sent === false` admin reset toast, conditional public reset wording, no dispatch claim on signup/resend. |
+| False claims (F-006/AU02/AU11/LB01 and others) | Removed the claim that older audit entries were available through the signed admin export (`POST /admin/export/{users\|files}` does exist, but exports users/files CSV only), "All 5 shelves verified", "check the broadcast status", accurate GIS script timing, accurate search-term collection, accurate storage and deletion copy, `sent === false` admin reset toast, conditional public reset wording, no dispatch claim on signup/resend. |
 | AU03/AU04/AU05 | No unconfirmed draft name echoed; success flags and prefill addresses are consumed once and stripped from the URL; pending auth cleared on reset completion, restart and sign-out; draft name does not follow a different address. |
 | AU06/AU07 | Profile cache evicts failures, ignores late responses and is refreshed after a rename; profile storage mirrors token persistence (session-only login stays session-only). |
 | AU08 | `signOut()` resolves `"confirmed"` or `"local-only"`; both sign-out entry points surface that distinction. Local clearing remains immediate and offline-safe. |
@@ -66,6 +66,9 @@ backend owner.
 | Test/CI hygiene | Removed the grep assertions that forbade a future blob-based download fix; no skipped tests; trailing-slash HTML routes revalidate; new shipped-bundle copy test. |
 
 ## Current verification
+
+PR #94 (`901b6e6` → merge `859449e`) passed GitHub Actions `app` and Cloudflare
+Workers Builds before merge; the Vercel status is ignored.
 
 `npm run typecheck` clean · `npm run lint` 0 errors (19 documented static-export effect warnings) · `npm run build` regenerates 15 HTML routes + 6 edge assets · full-tree freshness guard passes on 115 files · `npm test` 31/31 · `node scripts/edge-config.mjs --check` · `git diff --check` · docs links/fences · `npm audit` 0 vulnerabilities · live preview server serves the real CSP, HSTS, no-cache HTML, no-store admin, 404 on malformed URLs and 301 redirects with query strings.
 

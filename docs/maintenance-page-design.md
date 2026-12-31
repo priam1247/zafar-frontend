@@ -53,12 +53,12 @@ illustration; `prefers-reduced-motion` disables the pulse.
 ## Decision flow
 
 ```text
-                  GET /site-config (poll 30s, focus, visibility, route change)
+                  GET /site-config (poll 60s, focus, visibility, route change)
                                  │
                     maintenance === false? ── yes ──▶ render normal route
                                  │ no
                     role === "owner"? ─────── yes ──▶ render normal route
-                     (/admin/whoami; JWT fallback)         + quiet admin banner
+                     (/admin/whoami only; no JWT fallback)  + quiet admin banner
                                  │ no
         path in { /login, /signup, /verify, /forgot-password }?
                     │ yes                         │ no
@@ -76,7 +76,10 @@ illustration; `prefers-reduced-motion` disables the pulse.
 - **Owner keeps full access** to the library and the admin console, with an
   amber "Maintenance mode is active" heads-up inside `AppShell`.
 - `AppShell` no longer renders its own student maintenance card; the root
-  `MaintenanceGate` (in `app/layout.tsx`) owns the whole experience.
+  `MaintenanceGate` (in `app/layout.tsx`) owns the whole experience. Its check
+  coalesces in-flight requests, skips hidden tabs, keeps the last known config
+  on a network error, and treats any non-owner `/admin/whoami` result as a
+  student — no unverified JWT `role` claim is used.
 
 ## Files
 
@@ -104,7 +107,8 @@ reports `owner` with `admin=1`, so previewing is a two-step flow:
    `/login?demo=1` always works; after a successful sign-in the user is sent
    to `/home` and sees the maintenance page instead of the home page.
 3. Back in the owner tab, switch maintenance off and Save. The student tab
-   returns to the site on its next 30s poll, or immediately on **Check again**.
+   returns to the site on its next 60s poll, on focus/visibility, or
+   immediately on **Check again**.
 
 For a direct look at the design on a local/preview host, open
 `/?demo=1&maintenance=1` (or `/home?demo=1&maintenance=1`). It is a demo-only

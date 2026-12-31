@@ -12,13 +12,14 @@
 
 ## Key Features
 
-- **Modern Auth Flow** — Email & password sign-in, Google Identity Services (`Continue with Google` ID-token exchange), 6-digit OTP email verification with paste & auto-submit, password recovery, automatic TOTP 2FA challenge for owner accounts, silent 12h session renewal (`POST /auth/refresh`), and server-side token revocation on sign-out (`POST /auth/logout`).
+- **Modern Auth Flow** — Email & password sign-in, Google Identity Services (`Continue with Google` ID-token exchange; the GIS script loads when the sign-in page opens), 6-digit OTP email verification with paste & auto-submit, password recovery, automatic TOTP 2FA challenge for owner accounts, silent 12h session renewal (`POST /auth/refresh` in the last third of the token's life), and `POST /auth/logout` revocation. Local state clears immediately on sign-out; the UI distinguishes a confirmed all-device revocation from a local-only one.
+- **One identity rule** — Sign-up and Settings share `normalizeDisplayName` / `displayNameError` (1–100 characters, spaces and Unicode allowed); success banners and prefill addresses are one-shot URL flags that are consumed and stripped, and pending verification/reset state is cleared on sign-out and identity change.
 - **Sorted Five-Section Library Catalogue** — Connected to the sorted Drime library hierarchy across **Past Papers** (`MSCE Maneb`, `MSCE Mock`, `JCE Maneb`, `JCE Mock`), **Primary** (`PSLC Maneb`), **Books** (`Form 1`–`Form 4`), **Notes** (15 subject folders), and **Marking Keys** (`MSCE Maneb`, `MK MSCE Mock`, `MK JCE`, `JCE Mock Exams`), with instant search, subfolder filter pills, and `X-Total-Count` totals.
-- **Honest Daily Allowances** — Server-backed per-section limits (`GET /auth/quota`) that reset nightly at **02:00 Malawi time (`00:00 UTC`)**. At zero remaining, Download is disabled with the reset time; otherwise the app requests a short-lived ticket and hands the signed Drime link to the browser's download manager (no client-side integrity check). The allowance is claimed when the transfer starts, so the app refreshes the counter after a request and on tab focus, and labels history as "Requested" rather than "Downloaded".
-- **Account & Support** — Editable display name (`PATCH /auth/name`), local device download history scoped per account (`Settings`), live daily-limit table (`Help & FAQ`), and a missing-paper request form (`POST /requests`).
+- **Honest Daily Allowances** — Server-backed per-section limits (`GET /auth/quota`) that reset nightly at **02:00 Malawi time (`00:00 UTC`)**. At zero remaining, Download is disabled with the reset time; otherwise the app requests a short-lived ticket and hands the signed Drime link to the browser's native download manager (no client-side integrity check). The panel claims the allowance when the first bytes are requested, so the app says **"Download requested (not confirmed)"**, re-reads the counter immediately and again after 2.5s/8s, on focus and on visibility change, shows a stale-data notice when the refresh fails, and keeps a 15-minute signed **Resume** link in Settings so an interrupted transfer does not need a new ticket. History is labelled "Requested", never "Downloaded". Wrong-shaped catalogue responses are retryable errors rather than empty shelves, and a failed quota refresh shows a stale-data notice.
+- **Account & Support** — Editable display name (`PATCH /auth/name`), local device download history scoped per account (`Settings`), live daily-limit table (`Help & FAQ`), and a missing-paper request form (`POST /requests`). There is deliberately **no file-reporting feature**: no student report dialog, no `/reports` call and no admin report queue; the Requests moderation tab handles missing papers only.
 - **Full-Page Maintenance Mode** — When the owner enables maintenance, everyone except the owner sees the same calm, hopeful full-page screen; sign-in stays available and lands on that screen instead of `/home`. The backend independently returns a `503` backstop for library/admin routes while keeping `/auth/*` live; the reconciled two-sided contract is in [`backend-maintenance-handover.md`](backend-maintenance-handover.md).
-- **Role-Gated Admin Portal (`/admin`)** — Phone-first operational console for `owner`, `editor`, and `viewer` roles covering Overview KPIs, User & Role Management, Moderation Queues, Site Announcements/Maintenance, Security Audit Logs, Drime library health (`GET /drive/health`), and Signed CSV Exports.
-- **Zero-Backend Preview Mode (`?demo=1`)** — Walk every auth screen, library shelf, quota state, and admin tab locally without credentials or network access. Preview mode is gated to `localhost`/`127.0.0.1` and `.e2b.app` preview hosts; on any other domain `?demo=1` is ignored and leftover demo tokens are purged, so real students never see fake data.
+- **Role-Gated Admin Portal (`/admin`)** — Phone-first operational console for `owner`, `editor`, and `viewer` roles covering Overview KPIs, User & Role Management, the **Requests** moderation queue, Site Announcements/Maintenance, Security Audit Logs (most recent 50), Drime library health (`GET /drive/health`), and Signed CSV Exports (`POST /admin/export/{users|files}`).
+- **Zero-Backend Preview Mode (`?demo=1`)** — Walk every auth screen, library shelf, quota state, and admin tab locally without credentials or network access. The demo sandbox is a dynamically imported chunk, never part of a page's first load. Preview mode is gated to `localhost`/`127.0.0.1` and `.e2b.app` preview hosts; on any other domain `?demo=1` is ignored and leftover demo tokens are purged, so real students never see fake data.
 
 ---
 
@@ -43,19 +44,20 @@
 │   │   ├── (auth)/           # /, /login, /signup, /verify, /forgot-password
 │   │   ├── home/             # Signed-in landing dashboard (/home)
 │   │   ├── books/            # Textbooks shelf (/books)
-│   │   ├── dashboard/        # Past Papers shelf (/dashboard — Secondary & Primary)
+│   │   ├── dashboard/        # Past Papers shelf (/dashboard)
+│   │   ├── primary-papers/   # Primary PSLCE shelf (/primary-papers)
 │   │   ├── notes/            # Summary notes shelf (/notes)
 │   │   ├── marking-keys/     # Marking keys shelf (/marking-keys)
 │   │   ├── settings/         # Account & device history (/settings)
 │   │   ├── help/             # Live quota FAQ & paper request form (/help)
 │   │   └── admin/            # Role-gated Admin Portal (/admin)
 │   ├── components/           # Shared UI shells, shelves, auth cards & modals
-│   └── lib/                  # Koyeb API client, auth storage, demo mode & utilities
-├── public/                   # Static icons, hero artwork, manifest, _headers, _redirects
-├── web/                      # Compiled Next.js static export deployed by Cloudflare
-├── study-malawi/             # Study Malawi design blueprint (read-only reference)
-├── studymw-auth-next/        # Reference auth design & interaction prototype (frozen)
-├── docs/                     # Cloudflare + Koyeb deployment & API contract runbooks
+│   └── lib/                  # Koyeb API client, auth storage, validation, demo mode
+├── public/                   # Static icons, hero artwork, manifest, generated edge files
+├── scripts/                  # Edge-config generator, export & freshness verifiers
+├── web/                      # Compiled Next.js static export deployed by Cloudflare (115 files)
+├── docs/                     # Deployment, admin contract, maintenance & audit records
+│   └── archive/              # Historical backend records (not current state)
 ├── test/                     # Node ESM verification suite (routes, security, contracts)
 ├── server.js                 # Zero-dependency local static preview server (port 4173)
 ├── tools/make-icons.py       # Pillow generator for the favicon/PWA/OG icon set
@@ -79,9 +81,9 @@ npm run dev
 ### Build & Preview Static Export
 
 ```bash
-# Typecheck, export static bundle into ./web, and run verification tests
+# Typecheck, regenerate ./web (raw export + export verifier + edge-config check), and test
 npm run typecheck
-npm run build:next
+npm run build
 npm test
 
 # Serve ./web locally with clean URLs & legacy .html redirects (http://localhost:4173)
@@ -94,7 +96,7 @@ npm start
 
 ## Deployment
 
-1. **Frontend (`Cloudflare Workers Builds`)** — Merging to `main` deploys the static bundle in `web/` to **`https://studymw.netlibrary.dpdns.org`** via `wrangler.jsonc`. Whenever you change files in `src/` or `public/`, run `npm run build:next` and commit the updated `web/` output.
+1. **Frontend (`Cloudflare Workers Builds`)** — Merging to `main` deploys the static bundle in `web/` to **`https://studymw.netlibrary.dpdns.org`** via `wrangler.jsonc`. Whenever you change files in `src/` or `public/`, run `npm run build` (regenerates all 115 files and checks the generated edge config) and commit the updated `web/` output; CI snapshots the committed tree, rebuilds from source and compares every file.
 2. **Backend (`Koyeb`)** — Ensure `ALLOWED_ORIGINS=https://studymw.netlibrary.dpdns.org` and matching `GOOGLE_CLIENT_ID` are configured on the FastAPI service. Full operational details live in [`deploy-cloudflare-koyeb.md`](deploy-cloudflare-koyeb.md) and [`admin-portal.md`](admin-portal.md).
 
 ---
@@ -103,6 +105,7 @@ npm start
 
 - **No Client Secrets in Repo** — Google Sign-In uses public ID-token verification (`POST /auth/google`); automated tests scan `src/` and `web/` to block any `GOCSPX-` secret or private key.
 - **Locked Production API Origin** — The `?api=` override is strictly restricted to `localhost` / `127.0.0.1` so tokens can never be exfiltrated on production links.
+- **Accurate privacy copy** — the notice states that search terms are logged (not linked to the account), that Google's script loads when sign-in opens, that the profile is cached on the device, and that deletion needs the published support contact. No claim of an in-app self-service delete button or a file-reporting feature.
 - **Hardened Edge Headers** — generated from `scripts/edge-config.mjs`: `X-Frame-Options: DENY` and a `Content-Security-Policy` with `frame-ancestors 'none'` on **every** route, `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, HSTS, `Permissions-Policy`, `X-Robots-Tag: noindex, nofollow` on `/admin`, `Cache-Control: no-store` for the portal, `no-cache` for every HTML route, and immutable caching for `/_next/static/*`.
 
 ---
@@ -126,6 +129,7 @@ branch-protection rules), and is recommended so CI cannot be bypassed.
 - **Broadcast idempotency / job status**: the owner panel now treats every failed send as "status unknown" and requires an explicit acknowledgement before another send; an `Idempotency-Key` plus `202` job polling belongs to the backend.
 - **Admin paging**: moderation and audit lists show the first 50 with an honest notice; paging needs backend `offset`/total support.
 - **Featured links by file ID** and **second-signup password handling** are backend contract changes; the frontend keeps raw-name queries and states the first-password rule plainly.
+- **Audit findings outside this repo** — F-001–F-007, DB01–DB14, AU01/AU09/AU12, LB02/LB05–LB07/LB09 (rate limits, attempt budgets, migration safety, delivery-state truth, quota claim timing, panel error bodies, 14-day ranking, shared refresh timing) are backend work. The full frontend/backend split is recorded in [`audit-fix-phases.md`](audit-fix-phases.md).
 
 Because this is a static export, `/` renders the public Login landing page on
 first paint for crawlers and no-JS visitors; protected pages show a neutral

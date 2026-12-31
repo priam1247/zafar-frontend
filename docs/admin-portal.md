@@ -1,11 +1,16 @@
 # Admin portal — the contract the frontend already speaks
 
-`web/admin.html` exists and is wired. It has no sample data in it: every number
-on the page comes from the routes below, and until they exist it shows
-*"The admin API isn't deployed yet"* and stops. That is deliberate — an admin
-screen showing invented users is worse than no admin screen.
+`web/admin.html` exists and is wired to the deployed admin API. Every number on
+the page comes from the routes below: there is no invented production data, and
+if `/admin/whoami` answers 404 the portal still shows *"The admin API isn't
+deployed yet"* instead of guessing. Sample data exists only in the
+`?demo=1` preview sandbox (`src/lib/demo.ts`, dynamically loaded on local and
+`.e2b.app` preview hosts).
 
-Hand this to whoever works in `priam1247/zafar-backend`.
+This is the contract the current frontend speaks; the maintenance half is
+reconciled in [`backend-maintenance-handover.md`](backend-maintenance-handover.md).
+Backend owners should also read [`audit-fix-phases.md`](audit-fix-phases.md) for
+the findings that remain on the backend side.
 
 ## The shape of it
 
@@ -29,7 +34,7 @@ Hand this to whoever works in `priam1247/zafar-backend`.
 | GET | `/admin/overview` | any role | `?days=14` | see below |
 | GET | `/admin/users` | owner | `?q=&limit=25&offset=0` | `[{id,email,name,role,suspended,is_verified,signup_method,created_at,last_active_at,downloads}]` + `X-Total-Count` |
 | POST | `/admin/users/{id}/suspend` | owner | `{suspended: bool, reason?}` | the user |
-| POST | `/admin/users/{id}/reset-password` | owner | `{}` | `{sent: true}` |
+| POST | `/admin/users/{id}/reset-password` | owner | `{}` | `{sent: boolean}` — `false` on SMTP failure; the portal does not toast "Reset code sent" then |
 | PATCH | `/admin/users/{id}` | owner | `{role}` | the user |
 | DELETE | `/admin/users/{id}` | owner | — | `204` |
 | GET | `/admin/requests` | owner, editor | `?status=open&limit=50` | `[{id,email,section,title,note,status,created_at}]` |
@@ -73,7 +78,7 @@ it happens.
 | Downloads / failures | the existing download rows and `/drive/claim/{token}` — a ticket never claimed (no bytes requested) charged nothing and is not a download. If only successes are recorded today, add `downloads.failed` deliberately rather than deriving it from logs |
 | Top files | count by file id |
 | Top subjects | the subject parsed from the file name/folder, or a `subject` column |
-| Zero-result searches | `search_log(q, results, at)` written by `/drive/papers` when it answers an empty list — **this is the one that tells you what to upload next**, so it is worth the table |
+| Search terms / zero-result ranking | `search_log(q, results, at)` written by `/drive/papers` for **every non-blank `q`** (successful queries and later pages included), up to 300 characters and with no user ID attached. `overview.zero_result_searches` groups the rows where `results = 0` — that is the signal for what to upload next. The Privacy Policy now discloses the broader collection. A lifetime `count` plus `at`-on-repeat means the 14-day ranking can include older activity; bucketing by UTC day is backend work (LB01/LB02) |
 | Storage | Drime quota from the API, or the sum of file sizes |
 | Errors | grouped by route + status from the API's own error handler |
 
@@ -135,9 +140,11 @@ does not know instead of drawing a zero:
 | `GET /site-config` | `{announcement, maintenance, featured}` | announcement strip in the owner's maintenance heads-up, full-page maintenance screen for everyone except the owner (PR #89 — see [`backend-maintenance-handover.md`](backend-maintenance-handover.md)), `Featured` badge on the matching card |
 | `PATCH /admin/settings` | also carries `limits`, and validates every featured id against the library (**422 `admin_featured_file_missing`**) | the panel redraws from the API's answer, and a save that fails says why |
 
-Two knobs the portal reads and never writes: `/admin/audit` has no delete, and
-the export links are five-minute signed URLs (`POST /admin/export/{kind}` →
-`{url, expires_at}`).
+Two knobs the portal reads and never writes: `/admin/audit` has no delete and
+shows only the most recent 50 entries, and `POST /admin/export/{kind}` returns a
+five-minute signed URL (`{url, expires_at}`) for **users** or **files** CSV.
+Older audit entries are not loaded anywhere; the export is not an audit-log
+archive.
 
 ## Where the requests come from
 
@@ -147,7 +154,7 @@ account server-side — the client sends no email.
 
 | Student action | Where | Request |
 | --- | --- | --- |
-| "I need a paper that isn't here" | Help & FAQ → *Request a paper, book or notes* (`/help.html#request`) | `POST /requests` `{section, title, note?}` |
+| "I need a paper that isn't here" | Help & FAQ → *Request a paper, book or notes* (`/help#request`) | `POST /requests` `{section, title, note?}` |
 
 The route is mounted at the **root of the API** (`routers/intake.py`), not under
 `/admin`, and requires the ordinary student bearer token.
@@ -176,7 +183,7 @@ The route is mounted at the **root of the API** (`routers/intake.py`), not under
   `main.py` still watches only `/auth/`, `/drive/` and `/admin/`, so a 5xx on
   the intake is invisible in the portal's Operations panel.
 
-**Deliberate product decision (PR #93 follow-up):** there is no
+**Deliberate product decision (merged in PR #94):** there is no
 "report a broken file" feature. The student dialog, the admin report queue, its
 demo mock and every related error code were removed from the client; the
 frontend makes no `/reports` or `/admin/reports` requests. The backend may keep
@@ -185,11 +192,13 @@ its intake endpoint, but this client does not depend on it.
 ## Account deletion (backend work still required)
 
 The Privacy Policy used to promise deletion "through the Help page" when no such
-route existed. That claim was removed from the frontend. Help & FAQ now offers
-a real **Request account deletion** action that opens the configured WhatsApp
-support channel with a ready-written request; the owner action is recorded in
-the audit log by the backend conventions above. There is deliberately no
-frontend button that pretends to delete an account.
+route existed. That claim was removed from the frontend. Help & FAQ has a
+**Request account deletion** section that, when `NEXT_PUBLIC_SUPPORT_WHATSAPP`
+is configured, opens a WhatsApp support chat with a ready-written request; when
+the contact is unset (the current default in `.env.example`), the page says so
+plainly instead of promising a channel. The owner action is recorded in the
+audit log by the backend conventions above. There is deliberately no frontend
+button that pretends to delete an account.
 
 To make deletion self-service, the backend must add (and the frontend will then
 call) a contract like:
