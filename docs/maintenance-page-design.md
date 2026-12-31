@@ -3,8 +3,10 @@
 > Internal design note. The owner toggles `maintenance` in Admin → Site
 > settings (`PATCH /admin/settings`); the frontend reads it from
 > `GET /site-config`. This repository owns **only the frontend behaviour** —
-> there is no server-side block in this code. A drawn version of the diagrams
-> below is in [`maintenance-design-diagram.svg`](maintenance-design-diagram.svg).
+> there is no server-side block in this code. The backend's half of the work is
+> in [`backend-maintenance-handover.md`](backend-maintenance-handover.md); a
+> drawn version of the diagrams below is in
+> [`maintenance-design-diagram.svg`](maintenance-design-diagram.svg).
 
 ## Layout diagram (mobile-first, 390 × 844 reference)
 
