@@ -134,7 +134,7 @@ does not know instead of drawing a zero:
 | ops `db.size_bytes` | present only when the SQLite file is directly measurable | shows "size not reported" when it is not |
 | role changes | `PATCH /admin/users/{id}` `{role}`; **409** with `owner_mfa_not_enrolled`, `owner_account_suspended`, `last_owner`, `self_role_change` | a `<select>` per row, each conflict translated into a sentence a person can act on |
 | sign-in | optional `totp_code` on `POST /auth/login` (form field) and on the Google JSON body; **401 `admin_totp_required`**, **403 `admin_mfa_unavailable`** | the code field is hidden until the API asks, then revealed and focused; the Google token is resent with the code rather than showing a second popup |
-| `GET /site-config` | `{announcement, maintenance, featured}` | announcement strip (dismissible per session), maintenance page for students only, `Featured` badge on the matching card |
+| `GET /site-config` | `{announcement, maintenance, featured}` | announcement strip (dismissible per session), full-page maintenance screen for everyone except the owner (PR #89 — see [`backend-maintenance-handover.md`](backend-maintenance-handover.md)), `Featured` badge on the matching card |
 | `PATCH /admin/settings` | also carries `limits`, and validates every featured id against the library (**422 `admin_featured_file_missing`**) | the panel redraws from the API's answer, and a save that fails says why |
 
 Two knobs the portal reads and never writes: `/admin/audit` has no delete, and
