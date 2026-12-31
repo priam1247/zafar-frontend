@@ -171,6 +171,11 @@ export function AppShell({
     const preserved = new URLSearchParams();
     if (demo && params.get("demo") === "1") preserved.set("demo", "1");
     if (demo && params.get("admin") === "1") preserved.set("admin", "1");
+    // Match PREVIEW_PARAMS in lib/navigation.ts so the maintenance preview
+    // flag survives shell/tabbar navigation as well as usePreviewHref() links.
+    if (demo && params.get("maintenance") === "1") {
+      preserved.set("maintenance", "1");
+    }
     const suffix = preserved.toString();
     setQuerySuffix(suffix ? `?${suffix}` : "");
 
@@ -437,34 +442,23 @@ export function AppShell({
             </div>
           </div>
 
-          {/* Site-wide Maintenance or Announcement Banner from GET /site-config */}
-          {siteConfig?.maintenance && !isAdmin && activeTab !== "admin" ? (
-            <div className="state warn" style={{ marginTop: 8 }}>
-              <h2>Study Malawi is briefly in maintenance</h2>
-              <p>
-                {siteConfig.announcement ||
-                  "We are updating the library right now. Check back in a few minutes — your daily allowance is safe."}
-              </p>
+          {/* The root MaintenanceGate owns the full-page student experience;
+              the owner keeps working and just gets a quiet heads-up here. */}
+          {siteConfig?.maintenance && isAdmin && (
+            <div role="status" className="banner warn">
+              <strong>Maintenance mode is active.</strong> Everyone except the
+              owner sees the full-page maintenance screen until you turn it off
+              in Admin → Site settings.
             </div>
-          ) : (
-            <>
-              {siteConfig?.maintenance && isAdmin && (
-                <div role="status" className="banner warn">
-                  <strong>Maintenance mode is active.</strong> Students see a
-                  maintenance notice until you turn it off in Admin → Site
-                  settings.
-                </div>
-              )}
-
-              {siteConfig?.announcement && (
-                <div role="status" className="banner info">
-                  {siteConfig.announcement}
-                </div>
-              )}
-
-              {children}
-            </>
           )}
+
+          {siteConfig?.announcement && (
+            <div role="status" className="banner info">
+              {siteConfig.announcement}
+            </div>
+          )}
+
+          {children}
         </main>
       </div>
 

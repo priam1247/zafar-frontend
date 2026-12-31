@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import { ToastProvider } from "@/components/ToastProvider";
+import { MaintenanceGate } from "@/components/MaintenanceGate";
 
 const bricolage = localFont({
   src: "./fonts/bricolage-grotesque-latin-wght-normal.woff2",
@@ -83,7 +84,9 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${bricolage.variable} ${publicSans.variable}`}>
       <body className="min-h-dvh font-sans antialiased">
-        <ToastProvider>{children}</ToastProvider>
+        <ToastProvider>
+          <MaintenanceGate>{children}</MaintenanceGate>
+        </ToastProvider>
       </body>
     </html>
   );

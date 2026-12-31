@@ -3310,3 +3310,339 @@ select.select-clean {
     bottom: 40px;
   }
 }
+
+/* ---------------------------------------------------------------------------
+   Full-page maintenance screen (site-wide gate, owner exempt).
+   Same phone-first hero + white sheet language as the auth pages, with a calm
+   rising-sun-over-book illustration and explicit reassurance that nothing is
+   lost. One naturally scrolling document, safe-area aware, no inner scroller.
+--------------------------------------------------------------------------- */
+
+.maint-viewport {
+  width: 100%;
+  min-width: 0;
+  min-height: 100dvh;
+  background: var(--bg);
+}
+
+.maint-frame {
+  display: flex;
+  flex-direction: column;
+  width: min(100%, 480px);
+  min-height: 100dvh;
+  margin-inline: auto;
+  background: var(--bg);
+}
+
+@media (min-width: 760px) {
+  .maint-frame {
+    border-inline: 1px solid var(--line);
+  }
+}
+
+.maint-frame > .hero {
+  flex: 0 0 auto;
+  height: clamp(200px, 28dvh, 260px);
+  background: var(--ink);
+}
+
+.maint-frame > .hero img {
+  display: block;
+}
+
+.maint-sheet {
+  position: relative;
+  z-index: 2;
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  margin-top: -24px;
+  border-radius: 24px 24px 0 0;
+  background: #ffffff;
+  padding: 24px 20px calc(28px + env(safe-area-inset-bottom));
+}
+
+.maint-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border: 1px solid var(--primary-line);
+  border-radius: 999px;
+  background: var(--primary-soft);
+  color: var(--primary-deep);
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.maint-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--primary);
+  animation: maint-pulse 1.8s ease-in-out infinite;
+}
+
+@keyframes maint-pulse {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.45;
+    transform: scale(0.8);
+  }
+}
+
+.maint-illustration {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 132px;
+  height: 132px;
+  margin: 22px 0 6px;
+}
+
+.maint-ring {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 108px;
+  height: 108px;
+  border: 1.5px solid var(--primary-line);
+  border-radius: 50%;
+  background: var(--primary-soft);
+}
+
+.maint-illustration::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px dashed var(--primary-line);
+  border-radius: 50%;
+  opacity: 0.7;
+}
+
+.maint-spark {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--primary);
+}
+
+.maint-spark-one {
+  top: 4px;
+  right: 6px;
+}
+
+.maint-spark-two {
+  bottom: 14px;
+  left: 4px;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: var(--primary-line);
+}
+
+.maint-spark-three {
+  top: 20px;
+  left: 2px;
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--primary);
+}
+
+.maint-title {
+  margin: 8px 0 0;
+  max-width: 420px;
+  font-family: var(--font-display);
+  font-size: clamp(22px, 6vw, 26px);
+  font-weight: 700;
+  line-height: 1.18;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+
+.maint-lead {
+  margin: 10px 0 0;
+  max-width: 400px;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.maint-note {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  width: 100%;
+  max-width: 400px;
+  margin-top: 18px;
+  padding: 12px 14px;
+  border: 1px solid var(--primary-line);
+  border-radius: 14px;
+  background: var(--primary-soft);
+  text-align: left;
+}
+
+.maint-note strong {
+  color: var(--primary-deep);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.maint-note span {
+  color: var(--ink-2);
+  font-size: 13px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.maint-hope {
+  list-style: none;
+  width: 100%;
+  max-width: 400px;
+  margin: 20px 0 0;
+  padding: 0;
+  text-align: left;
+}
+
+.maint-hope li {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 11px 0;
+  border-bottom: 1px solid #e5e7eb;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  line-height: 1.45;
+}
+
+.maint-hope li:first-child {
+  border-top: 1px solid #e5e7eb;
+}
+
+.maint-hope svg {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--primary);
+}
+
+.maint-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  margin-top: 22px;
+}
+
+.maint-retry {
+  max-width: 400px;
+  height: 50px;
+  min-height: 50px;
+  gap: 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 12px;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.maint-recheck {
+  margin: 10px 0 0;
+  color: var(--ink-3);
+  font-size: 12.5px;
+}
+
+.maint-signin {
+  margin: 16px 0 0;
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+.maint-signin a {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: #1f6f8b;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.maint-signin a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.maint-support {
+  margin-top: 10px;
+  font-size: 12.5px;
+}
+
+.maint-foot {
+  margin-top: auto;
+  padding-top: 24px;
+  max-width: 400px;
+  color: var(--ink-3);
+  font-size: 12px;
+  line-height: 1.55;
+}
+
+.maint-foot strong {
+  color: var(--primary-deep);
+}
+
+/* Short phones: keep the whole message reachable with natural page scroll. */
+@media (max-height: 700px) {
+  .maint-frame > .hero {
+    height: clamp(170px, 24dvh, 210px);
+  }
+
+  .maint-sheet {
+    padding-top: 20px;
+  }
+
+  .maint-illustration {
+    width: 104px;
+    height: 104px;
+    margin: 14px 0 4px;
+  }
+
+  .maint-ring {
+    width: 88px;
+    height: 88px;
+  }
+
+  .maint-hope {
+    margin-top: 14px;
+  }
+
+  .maint-hope li {
+    padding: 8px 0;
+  }
+
+  .maint-actions {
+    margin-top: 16px;
+  }
+
+  .maint-foot {
+    padding-top: 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .maint-dot {
+    animation: none;
+  }
+}

@@ -726,3 +726,36 @@ test("compareShelfTitles puts A-Z titles first and leading numbers/hashes at the
     "Even in Z->A, digit-leading / hash filenames stay at the end",
   );
 });
+
+test("Full-page maintenance screen blocks everyone except the owner, and login stays open", () => {
+  const gate = fs.readFileSync(path.join(SRC, "components/MaintenanceGate.tsx"), "utf8");
+  const screen = fs.readFileSync(path.join(SRC, "components/MaintenanceScreen.tsx"), "utf8");
+  const layout = fs.readFileSync(path.join(SRC, "app/layout.tsx"), "utf8");
+  const shell = fs.readFileSync(path.join(SRC, "components/AppShell.tsx"), "utf8");
+  const api = fs.readFileSync(path.join(SRC, "lib/api.ts"), "utf8");
+  const demo = fs.readFileSync(path.join(SRC, "lib/demo.ts"), "utf8");
+  const css = fs.readFileSync(path.join(SRC, "app/globals.css"), "utf8");
+
+  assert.ok(layout.includes("<MaintenanceGate>"), "gate wraps every route");
+  assert.ok(gate.includes("fetchSiteConfig(true)") && gate.includes("POLL_MS"), "config is force-checked on a poll");
+  assert.ok(gate.includes("document.visibilityState") && gate.includes("pathname"), "rechecks on focus, visibility and route change");
+  for (const route of ["/login", "/signup", "/verify", "/forgot-password"]) {
+    assert.ok(gate.includes(`"${route}"`), `${route} must never be blocked`);
+  }
+  assert.ok(gate.includes("serverRole === \"owner\"") && !gate.includes("isAdminRole"), "only the owner bypasses the gate");
+  assert.ok(api.includes("peekSiteConfig"), "cached config seeds the gate's first paint");
+  assert.ok(gate.includes("isDemoMode()") && gate.includes('"maintenance"'), "demo-only visual preview is gated");
+
+  assert.ok(screen.includes("Sorry, the website is under maintenance"));
+  assert.ok(screen.includes("We'll be back soon"));
+  assert.ok(screen.includes('href={withPreview("/login")}') && screen.includes("Free, every day."));
+  assert.ok(screen.includes("maint-hope") && screen.includes("Check again"));
+  assert.ok(css.includes(".maint-sheet") && css.includes("@keyframes maint-pulse"));
+  assert.ok(css.includes("min-height: 100dvh") && css.includes("env(safe-area-inset-bottom)"));
+
+  assert.ok(!shell.includes("Study Malawi is briefly in maintenance"), "old in-card notice is gone");
+  assert.ok(shell.includes("Everyone except the"), "owner gets a heads-up instead");
+  assert.ok(demo.includes("readDemoSiteConfig") && demo.includes("writeDemoSiteConfig"), "demo settings can preview the page");
+  assert.ok(shell.includes('preserved.set("maintenance", "1")'), "shell links keep the demo maintenance flag");
+  assert.ok(fs.existsSync(path.join(ROOT, "docs/maintenance-page-design.md")));
+});

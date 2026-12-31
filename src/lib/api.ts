@@ -766,25 +766,32 @@ export async function postForm<T = Record<string, unknown>>(
   return parseJsonResponse<T>(res);
 }
 
+/** Synchronous cache peek so the maintenance gate can decide on first paint. */
+export function peekSiteConfig(): SiteConfig | null {
+  if (typeof window === "undefined") return null;
+  try {
+    const raw = window.sessionStorage.getItem(SITE_CONFIG_KEY);
+    if (!raw) return null;
+    const cached = JSON.parse(raw) as { at?: number; data?: SiteConfig };
+    if (
+      cached &&
+      typeof cached.at === "number" &&
+      Date.now() - cached.at < SITE_CONFIG_TTL_MS &&
+      cached.data
+    ) {
+      return cached.data;
+    }
+  } catch {
+    // ignore
+  }
+  return null;
+}
+
 export async function fetchSiteConfig(force = false): Promise<SiteConfig | null> {
   if (typeof window === "undefined") return null;
   if (!force) {
-    try {
-      const raw = window.sessionStorage.getItem(SITE_CONFIG_KEY);
-      if (raw) {
-        const cached = JSON.parse(raw) as { at?: number; data?: SiteConfig };
-        if (
-          cached &&
-          typeof cached.at === "number" &&
-          Date.now() - cached.at < SITE_CONFIG_TTL_MS &&
-          cached.data
-        ) {
-          return cached.data;
-        }
-      }
-    } catch {
-      // ignore
-    }
+    const cached = peekSiteConfig();
+    if (cached) return cached;
   }
   try {
     const res = await apiFetchRaw("/site-config", {}, 8000);
