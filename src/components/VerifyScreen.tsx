@@ -199,7 +199,20 @@ export function VerifyScreen({
       <section className="panel anim">
         <h1 className="h2">Verify Email</h1>
 
-        <div className="notice" style={{ marginTop: 16 }}>
+        {/* Keep the account-switch action above the fold, not pinned to the
+            bottom of the sheet where short phones can hide it. */}
+        <p className="auth-prompt">
+          <span>Wrong email?</span>{" "}
+          <button
+            type="button"
+            className="linkish"
+            onClick={() => router.push(withPreview("/signup"))}
+          >
+            Change email
+          </button>
+        </p>
+
+        <div className="notice" style={{ marginTop: 0 }}>
           <Mail size={18} strokeWidth={1.9} aria-hidden="true" />
           <div style={{ minWidth: 0 }}>
             <strong style={{ display: "block", fontWeight: 700, color: "var(--ink)" }}>
@@ -217,7 +230,7 @@ export function VerifyScreen({
         </div>
 
         {codeExpired && (
-          <div className="notice ok" role="status" style={{ marginTop: 16 }}>
+          <div className="notice ok" role="status" style={{ marginTop: 0 }}>
             <span>
               Need a new code? Use the resend button below and we&apos;ll send
               one right away.
@@ -279,18 +292,6 @@ export function VerifyScreen({
               : secondsLeft > 0
                 ? `Resend in ${secondsLeft}s`
                 : "Resend code"}
-          </button>
-        </div>
-
-        {/* Back to Sign Up */}
-        <div className="panel-foot">
-          <span>Wrong email?</span>{" "}
-          <button
-            type="button"
-            className="linkish"
-            onClick={() => router.push(withPreview("/signup"))}
-          >
-            Change email
           </button>
         </div>
       </section>

@@ -203,7 +203,9 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
           api.renderButton(target, {
             type: "standard",
             theme: "outline",
-            size: "large",
+            // Google's personalized "Continue as <name>" chip is never shown
+            // at medium size (see GIS "Sign in with Google button UX").
+            size: "medium",
             shape: "pill",
             text: "continue_with",
             width: String(width),
@@ -579,20 +581,33 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
         <section
           className={`panel anim auth-form-panel ${isLogin ? "auth-login-panel" : "auth-signup-panel"}`}
         >
+          {/* Account switch sits at the top of the card: browser toolbars and
+              short phones must never hide the way to the other auth screen. */}
+          <p className="auth-prompt">
+            {isLogin ? (
+              <>
+                New to Study Malawi? <Link href={withPreview("/signup")}>Create your account</Link>
+              </>
+            ) : (
+              <>
+                Already have an account? <Link href={withPreview("/login")}>Sign in</Link>
+              </>
+            )}
+          </p>
 
           {banner && banner.tone === "error" && (
-            <div style={{ marginTop: 16 }}>
+            <div style={{ marginTop: 0 }}>
               <ErrorLine>{banner.text}</ErrorLine>
             </div>
           )}
           {banner && banner.tone === "info" && (
-            <p className="notice" role="status" style={{ marginTop: 16 }}>
+            <p className="notice" role="status" style={{ marginTop: 0 }}>
               <AlertMark />
               <span>{banner.text}</span>
             </p>
           )}
           {banner && banner.tone === "ok" && (
-            <p className="notice ok" role="status" style={{ marginTop: 16 }}>
+            <p className="notice ok" role="status" style={{ marginTop: 0 }}>
               <CircleCheck size={16} strokeWidth={2} aria-hidden="true" />
               <span>{banner.text}</span>
             </p>
@@ -791,18 +806,6 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
               </div>
             </>
           )}
-
-          <div className="panel-foot">
-            {isLogin ? (
-              <>
-                New to Study Malawi? <Link href={withPreview("/signup")}>Create your account</Link>
-              </>
-            ) : (
-              <>
-                Already have an account? <Link href={withPreview("/login")}>Sign in</Link>
-              </>
-            )}
-          </div>
 
           <p className="small-note">
             Real past papers, marking keys, books and notes.{" "}

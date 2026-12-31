@@ -152,6 +152,13 @@ export function ForgotPasswordScreen() {
 
   const requesting = step === "request";
 
+  function restartRequest() {
+    setBannerError(null);
+    setCodeError(null);
+    setDigits(Array<string>(OTP_CODE_LENGTH).fill(""));
+    setStep("request");
+  }
+
   return (
     <>
       <HeroHeader short backHref={withPreview("/login")} backLabel="Back to sign in" />
@@ -177,8 +184,26 @@ export function ForgotPasswordScreen() {
           )}
         </p>
 
+        {/* Both return actions live at the top of the card so they stay visible
+            on short phones instead of being pinned below the form. */}
+        <p className="auth-prompt">
+          {requesting ? (
+            <>
+              Remembered your password?{" "}
+              <Link href={withPreview("/login")}>Back to sign in</Link>
+            </>
+          ) : (
+            <>
+              <span>Need another code?</span>{" "}
+              <button type="button" className="linkish" onClick={restartRequest}>
+                Change email or resend
+              </button>
+            </>
+          )}
+        </p>
+
         {bannerError && (
-          <div style={{ marginTop: 16 }}>
+          <div style={{ marginTop: 0 }}>
             <ErrorLine>{bannerError}</ErrorLine>
           </div>
         )}
@@ -212,10 +237,6 @@ export function ForgotPasswordScreen() {
               <Check size={13} strokeWidth={2.6} aria-hidden="true" /> We never
               share your email with anyone.
             </p>
-
-            <div className="panel-foot">
-              Remembered your password? <Link href={withPreview("/login")}>Back to sign in</Link>
-            </div>
           </>
         ) : (
           <>
@@ -270,22 +291,6 @@ export function ForgotPasswordScreen() {
                 {submitting ? "Updating…" : "Reset password"}
               </button>
             </form>
-
-            <div className="panel-foot">
-              <span>Need another code?</span>{" "}
-              <button
-                type="button"
-                className="linkish"
-                onClick={() => {
-                  setBannerError(null);
-                  setCodeError(null);
-                  setDigits(Array<string>(OTP_CODE_LENGTH).fill(""));
-                  setStep("request");
-                }}
-              >
-                Change email or resend
-              </button>
-            </div>
           </>
         )}
       </section>
