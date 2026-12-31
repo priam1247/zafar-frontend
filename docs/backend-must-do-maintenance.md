@@ -1,7 +1,8 @@
 # NON-NEGOTIABLE backend contract for the frontend maintenance update
 
-**Date:** 2026-12-31. **Frontend:** PRs #89 / #90 / #91 (merged, live on
-Cloudflare Workers). **Backend:** enforcement shipped earlier; PR #115
+**Date:** 2026-12-31. **Frontend:** PRs #89 / #90 / #91 shipped the maintenance
+work; the current build is PR #94 (`859449e`, merged, live on Cloudflare
+Workers), whose client-side details are reflected below. **Backend:** enforcement shipped earlier; PR #115
 (`e9406c9`) aligned it. **This is the frozen list.** No nice-to-haves, no
 "consider", no "preferably". If an item below is missing, the feature is broken
 and **the frontend cannot fix it for you** — a static Cloudflare export has no
@@ -21,12 +22,14 @@ existing behaviour the frontend depends on; **VERIFY** = confirm on every deploy
    password gets a credential-style error on the login page instead of the
    maintenance screen. This was the real interop bug; PR #115 fixed it. Do not
    reintroduce it "for safety".
-3. **Let the flag cache live 5 more seconds.** The frontend polls every 30s and
+3. **Let the flag cache live 5 more seconds.** The frontend polls every 60s and
    **Check again** forces a fetch; a stale backend cache makes the UI lie in
    both directions ("we're back" while still closed, "still closed" while back).
 4. **Trust the JWT `role` claim.** The frontend decodes tokens client-side and
-   *cannot verify them*. Any server-side use of `role` must come from the user
-   row. An editor with a forged claim gets owner access if you skip this.
+   *cannot verify them* (`AppShell` uses the claim for first paint only; the
+   maintenance gate no longer falls back to it). Any server-side use of `role`
+   must come from the user row. An editor with a forged claim gets owner access
+   if you skip this.
 5. **Cache `/site-config` at the edge or in a browser.** A cached
    `maintenance: true` after the owner switches off leaves students on the
    maintenance page with no explanation and no way back except a hard reload
@@ -59,7 +62,7 @@ existing behaviour the frontend depends on; **VERIFY** = confirm on every deploy
 | 12 | `security_headers` middleware must preserve those headers on the early return | `expose_headers` must include `X-Error-Code` and `Retry-After` | VERIFY | Browser JS cannot read the code; CORS failure looks like "offline" |
 | 13 | Never `401`, `403`, `429`, `404`, or empty `200` for maintenance | 401 signs everyone out; 403 reads as suspended/unverified and stops retries; 429 hits quota copy (`limit_reached`); 404/empty 200 prints "No matches"/blank shelves | SHIPPED | A lie about an outage, and unrecoverable UI state |
 | 14 | `503` is fine with the frontend: `isRetryable` retries `502/503/504` once on library reads | Gate normally hides the UI before these requests; 503 is a backstop for curl, scripts, stale tabs | KEEP | — |
-| 15 | Block `/drive/*`, `/requests`, `/reports`, all `/admin/*` data routes **no matter what token the caller holds** | A valid session must open nothing while closed | SHIPPED | "Sign in then see maintenance" becomes "sign in then browse" |
+| 15 | Block `/drive/*`, `/requests`, `/reports`, all `/admin/*` data routes **no matter what token the caller holds** | A valid session must open nothing while closed. `/reports` is a backend-only intake route here: the PR #94 client has no report feature and only calls `POST /requests` | SHIPPED | "Sign in then see maintenance" becomes "sign in then browse" |
 | 16 | Allowlist: all `/auth/`, `/health`, `/health/db`, `/site-config`, `/docs`, OpenAPI schema page, `OPTIONS` preflight | `/health` is the `ToastProvider` warm-up ping; docs exempted in PR #115 | SHIPPED | Warm-up fails; preflight fails; CORS errors look like offline |
 | 17 | Label the expected `503`/`maintenance` wave in `api_error_events` as a planned closure | Operations panel should not page on it | KEEP | False incident, and real errors get lost in the noise |
 
@@ -72,11 +75,11 @@ existing behaviour the frontend depends on; **VERIFY** = confirm on every deploy
 | 18 | Bypass **only** when the **DB row** says `role = "owner"` | `editor` and `viewer` are admins in the portal but **blocked like students** during maintenance. Never use `is_admin()` or `role in (owner, editor, viewer)` | SHIPPED | Editors/viewers keep full access — direct violation of the requirement |
 | 19 | Owner keeps **full** access: `/admin/*`, `/drive/*`, `/requests`, `/reports` | Including `GET` and `PATCH /admin/settings` — that is the off switch | SHIPPED | Only recovery is a DB/CLI edit |
 | 20 | Owner lockout protection: a fresh owner login with TOTP while closed still works and can reopen | Pinned by a backend test in PR #115 | SHIPPED | Site can be closed with no way to open it |
-| 21 | `GET /admin/whoami` → 200 `{email, name, role}` with role exactly `owner`/`editor`/`viewer`; 403 for students | `fetchAdminWhoami` parses **only 200**; anything else → `null` → unverified JWT fallback | KEEP | Owner UI depends on a forged-able claim |
-| 22 | Keep whoami reachable for the owner while closed | A 503 leaves the owner's UI relying on the claim in §24 | VERIFY | Owner may not reach the off switch |
+| 21 | `GET /admin/whoami` → 200 `{email, name, role}` with role exactly `owner`/`editor`/`viewer`; 403 for students | `fetchAdminWhoami` parses **only 200**; anything else → `null` → the gate treats the caller as a non-owner (no JWT fallback) | KEEP | Owner cannot reach the off switch |
+| 22 | Keep whoami reachable for the owner while closed | A 503 leaves the owner on the maintenance page; there is no JWT claim fallback | VERIFY | Owner may not reach the off switch |
 | 23 | Role changes hit the DB row immediately and invalidate any server-side whoami cache | Frontend caches whoami for **5 minutes** (`zafar_admin_whoami_v1`, keyed by `sub` + search) | KEEP | Demoted owner keeps access in the UI for 5 minutes — server is the only real gate |
-| 24 | Keep the `role` claim in JWTs (login **and** `/auth/refresh`), consistent with the row | `MaintenanceGate` uses `jwtPayload(token)?.role === "owner"` only as fallback; `AppShell` uses `isAdminRole(claims?.role)` for first paint | VERIFY | Owner sees student chrome until whoami resolves |
-| 25 | Verify JWT signature, `tokens_valid_from` revocation on `/auth/logout`, 12h expiry with `/auth/refresh` | `signOut()` fire-and-forgets logout; `maybeRefreshSession()` renews in the last third | KEEP | Signed-out tokens keep working; owner session dies mid-closure |
+| 24 | Keep the `role` claim in JWTs (login **and** `/auth/refresh`), consistent with the row | `MaintenanceGate` uses `/admin/whoami` only; `AppShell` uses `isAdminRole(claims?.role)` for first paint | VERIFY | Owner sees student chrome until whoami resolves |
+| 25 | Verify JWT signature, `tokens_valid_from` revocation on `/auth/logout`, 12h expiry with `/auth/refresh` | `signOut()` clears local state immediately, then resolves `confirmed` / `local-only` after the logout request; `maybeRefreshSession()` renews in the last third | KEEP | Signed-out tokens keep working; owner session dies mid-closure |
 
 ---
 
@@ -182,7 +185,8 @@ curl -s -X PATCH "$API/admin/settings" -H "Authorization: Bearer $OWNER" \
   still renders, `/admin` as owner shows the console, `/admin` as editor/viewer
   shows the maintenance screen.
 - 17 maintenance tests + full suite (392 passed, 2 skipped) green on both Python
-  versions; frontend `npm test` 18/18 and export verifier pass.
+  versions; frontend `npm test` 31/31 (13 behaviour + 18 static-export), the
+  full-tree freshness guard (115 `web/` files) and the export verifier pass.
 
 **Known non-issue:** one panel test flaked once locally, passed alone and on
 retry, passed in CI on both Python versions (same flake as backend PR #114).
@@ -212,3 +216,4 @@ Watch it; do not "fix" it by weakening maintenance assertions.
 - [`maintenance-page-design.md`](maintenance-page-design.md), [`maintenance-design-diagram.svg`](maintenance-design-diagram.svg) — frontend page and flow.
 - [`admin-portal.md`](admin-portal.md) — full `/admin/*` contract, roles, audit, TOTP.
 - [`deploy-cloudflare-koyeb.md`](deploy-cloudflare-koyeb.md) — origins, env vars, hosts.
+- [`audit-fix-phases.md`](audit-fix-phases.md) — audit-findings map and the frontend/backend split after PR #94.

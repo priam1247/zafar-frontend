@@ -6,7 +6,10 @@
 (`8eeebd5`).
 **Reconciled:** 2026-12-31 against backend PR #115 (`e9406c9`) — see
 [§8](#8-reconciliation-log). **Status: both halves shipped and aligned.**
-This is a contract/verification record, not a to-do list.
+**Updated:** 2026-12-31 after frontend PR #94; the maintenance contract is
+unchanged, while client-side poll/owner-detection/test details below now
+describe the current build. This is a contract/verification record, not a
+to-do list.
 
 > **The one-sentence version:** when `GET /site-config` reports
 > `maintenance: true`, the frontend shows the full-page maintenance screen to
@@ -24,10 +27,10 @@ This is a contract/verification record, not a to-do list.
 | Behaviour | Where |
 | :--- | :--- |
 | Root gate around **every** route | `src/app/layout.tsx` → `MaintenanceGate` |
-| Forced `GET /site-config` every 30s, on tab focus, on visibility change and on every client-side route change | `src/components/MaintenanceGate.tsx` |
+| Forced `GET /site-config` every **60s** (`POLL_MS = 60_000`), on tab focus, on visibility change and on every client-side route change; in-flight checks coalesced, hidden tabs skipped | `src/components/MaintenanceGate.tsx` |
 | Cached config (`sessionStorage`, 60s) seeds the first render and survives network errors | `peekSiteConfig()` / `fetchSiteConfig(force)` in `src/lib/api.ts` |
 | Full-page screen: "Sorry, the website is under maintenance" / "We'll be back soon", hope list, optional team note, **Check again**, **Sign in** | `src/components/MaintenanceScreen.tsx` + `.maint-*` in `src/app/globals.css` |
-| Owner detection: `/admin/whoami` authoritative, unverified JWT `role` claim only as fallback | `MaintenanceGate.check()` |
+| Owner detection: `/admin/whoami` authoritative, `who?.role === "owner"`; **no unverified JWT `role` fallback** | `MaintenanceGate.check()` |
 | Exempt auth routes: `/login`, `/signup`, `/verify`, `/forgot-password` | `AUTH_ROUTES` in `MaintenanceGate.tsx` |
 | After successful sign-in the app goes to `/home`; the gate swaps that page for the maintenance screen | `AuthScreen.tsx` → `router.replace(HOME_ROUTE)` |
 | Owner keeps full access, with a quiet heads-up banner inside the app shell | `AppShell.tsx` |
@@ -67,8 +70,8 @@ deploy** was needed.
   JSON. A `503`, a slow cold start, an HTML error page or a schema error returns
   `null` to the gate, which keeps its last known config. **This endpoint must be
   the most reliable route you have.**
-- It is polled ~2×/minute per open tab (plus focus/visibility/route-change
-  bursts). Serve it from the single cached settings row, not from Drime, not
+- It is polled once per minute per visible tab (plus focus/visibility/
+  route-change bursts). Serve it from the single cached settings row, not from Drime, not
   from a joined user query. Keep `Cache-Control: no-store` and no proxy caching:
   a cached `maintenance: true` after you switch it off leaves students on the
   maintenance page.
@@ -96,8 +99,9 @@ deploy** was needed.
 
 - 200 with `{email, name, role}`; `role` is exactly `owner` | `editor` |
   `viewer`. **Any other status (403 for students, 503, network error) is treated
-  as `null`** by `fetchAdminWhoami`, and the gate then falls back to the
-  *unverified* JWT `role` claim.
+  as `null`** by `fetchAdminWhoami`, and the gate then treats the caller as a
+  non-owner. The JWT `role` claim is still decoded by `AppShell` for first
+  paint only; the gate never uses it.
 - Role must come from the **user row**, not the token claim — the frontend
   decodes the JWT client-side and cannot verify it. A suspended admin or a
   demoted owner must lose access on the next request.
@@ -105,7 +109,7 @@ deploy** was needed.
   `sub` + query string. A role change can therefore take up to 5 minutes to
   reach the UI — **server-side enforcement is not optional**.
 - Keep this route reachable for the owner during maintenance; a 503 here would
-  leave the owner's UI depending on the unverified claim to reach the off switch.
+  leave the owner on the maintenance page with no way to reach the off switch.
 
 ### 2.4 Error codes: the frontend is deliberately code-agnostic
 
@@ -170,6 +174,11 @@ Frontend expectations, now pinned by the backend's maintenance tests:
 | `/drive/*` (catalogue, download, confirm…) | 503 | 503 | 503 | 503 | ✅ |
 | `/requests`, `/reports` | 503 | 503 | 503 | 503 | ✅ |
 
+The `/reports` entry above describes a **backend** intake route. The current
+frontend (PR #94) has no report dialog, makes no `/reports` call and has no
+admin report queue; its only student intake is `POST /requests`, so a change to
+that backend route cannot break this client.
+
 Two rules to keep pinned in tests:
 - **Only `owner` bypasses.** `editor` and `viewer` are admins in the portal, but
   during maintenance they are blocked exactly like students. Never use
@@ -215,7 +224,7 @@ fallback (see `docs/archive/backend-changes.md` §1).
 2. **Immediate propagation** (PR #115). The flag cache lives in
    `site_settings.py` and is busted in the same request that commits the flip,
    on both the D1 and ORM paths. The old ≤5s window is gone; the frontend's
-   next 30s poll (or **Check again**) is now the only latency left.
+   next 60s poll (or **Check again**) is now the only latency left.
 3. **Audit** already records `settings.update` with the changed field names,
    `maintenance` included. "Who turned it on and when" is answerable from the
    audit log; no separate `maintenance_on`/`maintenance_off` action is needed.
@@ -232,7 +241,7 @@ fallback (see `docs/archive/backend-changes.md` §1).
    `self_role_change`, `owner_mfa_not_enrolled`, `owner_account_suspended`).
    Never allow a token claim to grant `owner`.
 7. **Do not rate-limit `/site-config` tightly.** If per-IP limits are added, keep
-   them generous (≥120/min); every phone polls it every 30s.
+   them generous (≥120/min); every visible phone tab polls it once a minute.
 8. **Cold starts**: Koyeb eco instances sleep. `/site-config` must answer within
    8s even on a cold start; `ToastProvider` already sends a `/health` warm-up
    ping. Keep `/health` exempt.
@@ -253,8 +262,11 @@ fallback (see `docs/archive/backend-changes.md` §1).
   retry (same non-reproducing flake as backend PR #114). CI passed it on both
   Python versions — worth watching, nothing to act on now.
 
-Frontend tests: `npm test` → 18/18, including the maintenance gate regression
-(full-page screen, owner-only bypass, open auth routes, demo preview flag).
+Frontend tests: `npm test` → **31/31** (13 behaviour + 18 static-export/HTTP
+checks), including the maintenance gate regression (full-page screen,
+owner-only bypass with no JWT fallback, open auth routes, demo preview flag).
+`npm run build` also compares all 115 committed `web/` files against a clean
+rebuild.
 
 ### 5.2 Live verification after a Koyeb deploy
 
@@ -281,7 +293,7 @@ done      # 503 503 503 200 (owner); the three 503s carry X-Error-Code: maintena
 curl -s -o /dev/null -w '%{http_code}\n' -X POST "$API/auth/login" \
   -d 'username=student@gmail.com&password=…'
 
-# 5. Toggle off as owner; student tab recovers on its next 30s poll / Check again
+# 5. Toggle off as owner; student tab recovers on its next 60s poll / Check again
 curl -s -X PATCH "$API/admin/settings" -H "Authorization: Bearer $OWNER" \
   -H "Content-Type: application/json" -d '{"maintenance":false}'
 ```
@@ -304,8 +316,8 @@ Browser check on `https://studymw.netlibrary.dpdns.org`:
 4. Watch `api_error_events`: expected `503`/`maintenance` wave, labelled as
    planned closure.
 5. No frontend rebuild or Cloudflare redeploy is needed for backend-only
-   changes; only `src/`/`public/` changes require `npm run build:next` and a
-   committed `web/`.
+   changes; only `src/`/`public/` changes require `npm run build` (raw export +
+   export verifier + generated-edge check) and a committed `web/`.
 
 ---
 
@@ -338,7 +350,7 @@ working.
 | Situation | What happens |
 | :--- | :--- |
 | `/site-config` times out or 503s | Frontend keeps its last known config (≤60s session cache). Tabs already on the maintenance page stay there; new tabs may not enter. High availability of this one route matters. |
-| Owner PATCHes off, student tab still open | Backend flips immediately (cache bust). The tab returns to normal on the next 30s poll, on focus/visibility, on route change, or immediately via **Check again**. |
+| Owner PATCHes off, student tab still open | Backend flips immediately (cache bust). The tab returns to normal on the next 60s poll, on focus/visibility, on route change, or immediately via **Check again**. |
 | Owner's role is demoted while maintenance is on | Backend must block the next request from the DB row; the frontend may still think it is owner for up to 5 minutes (whoami cache). |
 | Editor with a forged `role: owner` JWT claim | Signature check rejects the token; if the backend ever trusts the claim, this is the bypass. Always read the row. |
 | Someone disables JS / calls the API directly | The backend's `503` backstop is the real boundary; the frontend gate is presentation only. |
@@ -366,6 +378,7 @@ again.
 | "Audit both transitions with `maintenance_on`/`maintenance_off` actions" | Audit already writes `settings.update` with changed field names, maintenance included | Invented action names removed; existing audit confirmed sufficient |
 | "Add 8 backend tests; last recorded 54 passed" | 17 maintenance tests rewritten; full suite 392 passed + 2 skipped | §5 updated to the verified suite status |
 | "Rollout: migration → cache invalidation → middleware → tests → deploy" | Backend-only change; Koyeb picks it up from `main`, no panel deploy | §5.3 now a verification order, not an implementation plan |
+| Earlier frontend details in §1/§2/§5 (30s poll, JWT `role` fallback, 18/18 tests) | The current build (PR #94, `859449e`) has a 60s poll with coalesced checks, `/admin/whoami`-only owner detection, 31/31 tests and no `/reports` client | Client-side rows corrected in this revision; the backend contract above is unchanged |
 
 ---
 
@@ -376,4 +389,5 @@ again.
 - [`maintenance-design-diagram.svg`](maintenance-design-diagram.svg) — drawn wireframe + flow.
 - [`admin-portal.md`](admin-portal.md) — full `/admin/*` contract, roles, audit, TOTP.
 - [`deploy-cloudflare-koyeb.md`](deploy-cloudflare-koyeb.md) — origins, env vars, hosts.
+- [`audit-fix-phases.md`](audit-fix-phases.md) — audit-findings map and the frontend/backend split after PR #94.
 - [`archive/backend-changes.md`](archive/backend-changes.md), [`archive/backend-alignment.md`](archive/backend-alignment.md) — historical backend to-do records (superseded sections marked).

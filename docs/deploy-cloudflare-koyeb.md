@@ -5,7 +5,7 @@ Two hosts, two halves, one contract. This runbook covers how the Next.js 16 stat
 | Component | Host | Serves |
 | :--- | :--- | :--- |
 | **Frontend** | Cloudflare Worker `zafar-frontend` (`https://studymw.netlibrary.dpdns.org`) | Pre-rendered static bundle in `./web` (`wrangler.jsonc`) |
-| **Backend API** | Koyeb (`https://bloody-brigitta-ahzafar-de9b1709.koyeb.app`) | `/auth/*`, `/drive/*`, `/requests`, `/site-config`, `/admin/*`, `/health` |
+| **Backend API** | Koyeb (`https://bloody-brigitta-ahzafar-de9b1709.koyeb.app`) | `/auth/*`, `/drive/*`, `/requests`, `/site-config`, `/admin/*`, `/health` (the client makes no `/reports` or `/admin/reports` request — the report feature was removed in PR #94) |
 | **Download Proxy** | Cloudflare Worker `download-proxy` (`worker.js`) | Proxies short-lived HMAC-signed `/dl/drime/…` links to the Drime panel, which serves the bytes and claims the allowance |
 
 ---
@@ -77,5 +77,5 @@ curl -sI https://studymw.netlibrary.dpdns.org/register.html | head -n 5
 ## 4. Cloudflare & Koyeb Operational Notes
 
 - **Keep Cloudflare Rocket Loader OFF:** Rocket Loader rewrites script execution order and can interfere with Google Identity Services and React hydration.
-- **Edge Headers & Redirects:** `public/_headers` and `public/_redirects` are copied into `web/` during `npm run build:next` and enforced automatically by Cloudflare Workers Static Assets (`no-cache` on HTML routes, `immutable` 1-year cache on `/_next/static/*`, `noindex` + `DENY` framing on `/admin`).
+- **Edge Headers & Redirects:** `scripts/edge-config.mjs` generates `public/_headers`, `public/_redirects` and `public/robots.txt`; `npm run build` copies them into `web/` and checks the generated edge config (15 HTML routes + 6 edge assets; 115 committed files in total). Cloudflare Workers Static Assets enforces them (`no-cache` on HTML routes **and their trailing-slash variants**, `immutable` 1-year cache on `/_next/static/*`, `no-store` + `noindex` + `DENY` framing on `/admin`).
 - **Koyeb Cold Starts & Timeouts:** Free/eco Koyeb instances sleep when idle. `ToastProvider.tsx` sends a non-blocking `/health` warm-up ping once per session, and `src/lib/api.ts` uses tiered timeouts (`15s` standard requests, `45s` + automatic retry for `/drive/papers` and `/drive/categories`, `60s` download ticket). Response bodies stay covered by the same timeout (see `settleFetchResponse`), so cold Drime library listings succeed without premature aborts or hung spinners.
