@@ -6,9 +6,11 @@ import { PhoneShell } from "@/components/PhoneShell";
 import { VerifyScreen } from "@/components/VerifyScreen";
 import { SuccessScreen, type SuccessResult } from "@/components/SuccessScreen";
 import { clearPendingAuth, getPendingEmail } from "@/lib/pending-auth";
+import { usePreviewHref } from "@/lib/navigation";
 
 export default function VerifyPage() {
   const router = useRouter();
+  const withPreview = usePreviewHref();
   const [result, setResult] = useState<SuccessResult | null>(null);
 
   return (
@@ -22,9 +24,11 @@ export default function VerifyPage() {
             const email = getPendingEmail();
             clearPendingAuth();
             router.push(
-              email
-                ? `/login?email=${encodeURIComponent(email)}&verified=1`
-                : "/login?verified=1",
+              withPreview(
+                email
+                  ? `/login?email=${encodeURIComponent(email)}&verified=1`
+                  : "/login?verified=1",
+              ),
             );
           }}
         />

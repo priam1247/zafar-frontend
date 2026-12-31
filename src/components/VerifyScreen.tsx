@@ -288,7 +288,7 @@ export function VerifyScreen({
           <button
             type="button"
             className="linkish"
-            onClick={() => router.push("/signup")}
+            onClick={() => router.push(withPreview("/signup"))}
           >
             Change email
           </button>

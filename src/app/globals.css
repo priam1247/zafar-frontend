@@ -158,22 +158,29 @@
     flex-shrink: 0;
   }
 
+  /* Shorter banner on code/reset/success screens so their longer forms fit. */
   .hero-short {
-    height: clamp(240px, 32dvh, 310px);
+    height: clamp(180px, 24dvh, 240px);
   }
 
   .hero img {
     width: 100%;
     height: 100%;
     object-fit: cover;
-    object-position: 50% 34%;
+    object-position: center;
   }
 
-  /* Flat blaqua tint over the photo — keeps the top bar readable, no gradient. */
+  /* Readability gradient over the photo: dark at the top (brand) and at the
+     bottom (hero title / card overlap), light across the picture itself. */
   .hero-scrim {
     position: absolute;
     inset: 0;
-    background: rgba(19, 81, 102, 0.42);
+    background: linear-gradient(
+      to bottom,
+      rgba(0, 0, 0, 0.5) 0%,
+      rgba(0, 0, 0, 0.2) 45%,
+      rgba(0, 0, 0, 0.72) 100%
+    );
     pointer-events: none;
   }
 
@@ -231,9 +238,8 @@
     margin-top: -56px;
     background: var(--paper);
     border-top: 1px solid var(--line);
-    border-radius: 26px 26px 0 0;
-    padding: 26px 22px 28px;
-    padding-bottom: max(28px, env(safe-area-inset-bottom));
+    border-radius: 24px 24px 0 0;
+    padding: 26px 22px calc(28px + env(safe-area-inset-bottom));
     flex: 1;
     display: flex;
     flex-direction: column;
@@ -322,18 +328,27 @@
     cursor: default;
   }
 
+  /* White on teal: ~5.3:1 contrast, readable on every primary action.
+     Dark text on the old aqua fill failed WCAG AA at normal sizes. */
   .btn-primary {
-    background: var(--primary);
-    color: var(--ink);
+    background: #1f6f8b;
+    color: #ffffff;
   }
 
   .btn-primary:not(:disabled):hover {
-    background: var(--primary-deep);
-    color: #f4f5f3;
+    background: #185a72;
+    color: #ffffff;
   }
 
   .btn-primary:not(:disabled):active {
+    background: #185a72;
+    color: #ffffff;
     transform: translateY(1.5px) scale(0.985);
+  }
+
+  .btn-primary .spinner {
+    border-color: rgba(255, 255, 255, 0.4);
+    border-top-color: #ffffff;
   }
 
   .btn-outline {
@@ -2750,68 +2765,9 @@ select.select-clean {
   .home-featured-card { padding: 12px; }
 }
 
-/* Compact phone sign-in fields while keeping the photo header full-sized. */
+/* Phone auth screens: the decorative footer promise is hidden on the compact
+   Login card so the whole form fits one screen; long strings stay contained. */
 @media (max-width: 600px) {
-  .auth-login-panel {
-    padding: 16px 20px max(12px, env(safe-area-inset-bottom));
-  }
-
-  .auth-login-panel .google-wrap {
-    margin-top: 10px;
-  }
-
-  .auth-login-panel .google-wrap .btn {
-    min-height: 48px;
-    border-radius: 14px;
-    font-size: 14px;
-  }
-
-  .auth-login-panel .divider {
-    margin: 9px 0;
-    font-size: 11.5px;
-  }
-
-  .auth-login-panel .mt20 {
-    margin-top: 8px;
-  }
-
-  .auth-login-panel .field {
-    margin-bottom: 8px;
-  }
-
-  .auth-login-panel .field > label {
-    margin-bottom: 4px;
-    font-size: 12.5px;
-    line-height: 18px;
-  }
-
-  .auth-login-panel .control input {
-    height: 48px;
-    border-radius: 12px;
-  }
-
-  .auth-login-panel .link-row {
-    margin: 0 0 8px;
-    font-size: 13px;
-  }
-
-  .auth-login-panel .link-row a {
-    font-size: 13px;
-  }
-
-  .auth-login-panel .btn-primary {
-    min-height: 50px;
-    border-radius: 14px;
-    font-size: 15px;
-  }
-
-  .auth-login-panel .panel-foot {
-    margin-top: 12px;
-    padding-top: 0;
-    font-size: 12.5px;
-    line-height: 1.35;
-  }
-
   .auth-login-panel .small-note {
     display: none;
   }
@@ -3128,24 +3084,29 @@ select.select-clean {
   }
 }
 
-/* Keep the auth photo fully visible above the independently scrolling form sheet. */
+/* ---------------------------------------------------------------------------
+   Authentication pages — mobile-first mock-up match.
+   The page is ONE naturally scrolling document: no fixed/sticky banner, no
+   fixed-height split pane and no independently scrolling form sheet. The hero
+   keeps a measured mobile height, the white card overlaps it by 24px, and the
+   form uses a consistent rhythm so Login fits a phone viewport without an
+   inner scrollbar.
+--------------------------------------------------------------------------- */
+
 .auth-viewport {
   display: flex;
   flex: 1 1 auto;
   flex-direction: column;
   width: 100%;
-  height: 100vh;
-  height: 100dvh;
-  min-height: 0;
-  overflow: hidden;
+  min-width: 0;
+  min-height: 100dvh;
   background: var(--bg);
 }
 
 .auth-viewport > .hero {
   flex: 0 0 auto;
-  height: clamp(260px, 42dvh, 380px);
+  height: clamp(200px, 28dvh, 260px);
   min-height: 0;
-  overflow: hidden;
   background: var(--ink);
 }
 
@@ -3153,73 +3114,170 @@ select.select-clean {
   display: block;
 }
 
-.auth-viewport .hero-scrim {
-  background: linear-gradient(
-    to top,
-    rgb(0 0 0 / 0.72),
-    rgb(0 0 0 / 0.14) 58%,
-    rgb(0 0 0 / 0.24)
-  );
-}
-
 .hero-copy {
   position: absolute;
   z-index: 2;
-  right: 24px;
-  bottom: 44px;
-  left: 24px;
-  color: #fff;
-}
-
-.hero-kicker {
-  margin: 0 0 7px;
-  color: rgb(255 255 255 / 0.94);
-  font-size: 11px;
-  font-weight: 750;
-  letter-spacing: 0.22em;
+  right: 20px;
+  /* 24px card overlap + 28px breathing room above the white sheet */
+  bottom: 52px;
+  left: 20px;
+  color: #ffffff;
 }
 
 .hero-title {
   margin: 0;
-  color: #fff;
+  color: #ffffff;
   font-family: var(--font-display);
-  font-size: clamp(32px, 8vw, 38px);
-  font-weight: 750;
+  font-size: clamp(32px, 8vw, 36px);
+  font-weight: 700;
   letter-spacing: -0.025em;
   line-height: 1;
 }
 
+/* The white sheet rides cleanly over the bottom edge of the photo. */
 .auth-viewport > .panel {
+  position: relative;
+  z-index: 2;
   flex: 1 1 auto;
   min-height: 0;
-  margin-top: 0;
-  overflow-x: hidden;
-  overflow-y: auto;
-  overscroll-behavior-y: contain;
-  -webkit-overflow-scrolling: touch;
-  padding: 22px 24px max(24px, env(safe-area-inset-bottom));
+  margin-top: -24px;
+  border-top: 0;
+  border-radius: 24px 24px 0 0;
+  background: #ffffff;
+  overflow: visible;
+  padding: 24px 20px calc(28px + env(safe-area-inset-bottom));
+}
+
+/* Standardised vertical gaps, input geometry and link hierarchy. */
+.auth-form-panel .field {
+  margin-bottom: 16px;
+}
+
+.auth-form-panel .field > label {
+  margin-bottom: 8px;
+  font-size: 14px;
+  line-height: 20px;
+}
+
+.auth-form-panel .control input {
+  height: 50px;
+  padding: 0 14px;
+  font-size: 16px; /* 16px prevents iOS/mobile auto-zoom on focus */
+  border: 1px solid #d1d5db;
+  border-radius: 12px;
+}
+
+.auth-form-panel .control input.with-lead {
+  padding-left: 44px;
+}
+
+.auth-form-panel .control input.with-trail {
+  padding-right: 50px;
+}
+
+.auth-form-panel .lead-icon {
+  left: 14px;
+}
+
+.auth-form-panel .eye {
+  right: 4px;
+}
+
+/* 12px from the password input to the recovery link, 20px before Sign in. */
+.auth-form-panel .auth-password-field {
+  margin-bottom: 12px;
+}
+
+.auth-form-panel .link-row {
+  margin: 0 0 20px;
+  font-size: 14px;
+}
+
+.auth-form-panel .link-row a {
+  font-size: 14px;
+}
+
+.auth-form-panel .btn-primary {
+  height: 52px;
+  min-height: 52px;
+  border-radius: 12px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.auth-form-panel .divider {
+  gap: 12px;
+  margin: 20px 0 18px;
+  color: #6b7280;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+}
+
+.auth-form-panel .divider::before,
+.auth-form-panel .divider::after {
+  height: 1px;
+  background: #e5e7eb;
 }
 
 .auth-form-panel .google-wrap {
   margin-top: 0;
 }
 
+.auth-form-panel .google-wrap .btn {
+  width: 100%;
+  height: 50px;
+  min-height: 50px;
+  gap: 10px;
+  border: 1px solid #d1d5db;
+  border-radius: 12px;
+  background: #ffffff;
+  font-size: 15px;
+  font-weight: 600;
+}
+
+.auth-form-panel .google-slot {
+  width: 100%;
+  min-height: 50px;
+  border-radius: 12px;
+}
+
+.auth-form-panel .panel-foot {
+  padding-top: 20px;
+  font-size: 13.5px;
+  color: var(--ink-2);
+}
+
+.auth-form-panel .link-row a,
+.auth-form-panel .panel-foot a,
+.auth-form-panel .panel-foot .linkish {
+  color: #1f6f8b;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.auth-form-panel .link-row a:hover,
+.auth-form-panel .panel-foot a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.auth-form-panel .small-note {
+  margin-top: 14px;
+}
+
+/* Short phones: keep the hero and form usable with the same scroll model. */
 @media (max-height: 700px) {
   .auth-viewport > .hero {
-    height: clamp(220px, 42dvh, 280px);
+    height: clamp(180px, 26dvh, 220px);
   }
 
   .auth-form-panel {
-    padding-top: 16px;
+    padding-top: 20px;
   }
 
   .auth-form-panel .field {
-    margin-bottom: 10px;
-  }
-
-  .auth-form-panel .field > label {
-    margin-bottom: 4px;
-    line-height: 18px;
+    margin-bottom: 12px;
   }
 
   .auth-form-panel .control input {
@@ -3227,30 +3285,24 @@ select.select-clean {
   }
 
   .auth-form-panel .divider {
-    margin: 12px 0;
+    margin: 14px 0;
   }
 
   .auth-form-panel .panel-foot {
-    margin-top: 12px;
-    padding-top: 12px;
+    padding-top: 14px;
   }
 
   .auth-signup-panel .small-note {
     display: none;
   }
-
-  .auth-form-panel > div[style*="margin-top"],
-  .auth-form-panel > .notice {
-    margin-top: 8px !important;
-  }
 }
 
 @media (max-height: 500px) {
   .auth-viewport > .hero {
-    height: 200px;
+    height: 160px;
   }
 
   .hero-copy {
-    bottom: 34px;
+    bottom: 40px;
   }
 }

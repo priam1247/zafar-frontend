@@ -654,6 +654,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
               enterKeyHint={isLogin ? "done" : "next"}
               error={errors.password}
               inputRef={passwordRef}
+              wrapperClassName="auth-password-field"
             >
               {!isLogin && password && (
                 <StrengthMeter score={strengthScore(password)} />
