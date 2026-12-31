@@ -20,47 +20,14 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run typecheck
+      - run: npm run lint
       - name: Verify committed ./web export matches current source semantics
         run: |
-          node -e '
-            const fs = require("fs");
-            const path = require("path");
-            const stripBuildIds = (html) =>
-              html
-                .replace(/\/_next\/static\/[^"'\''\s>\\]+/g, "/_next/static/HASH")
-                .replace(/\\"b\\":\\"[^\\"]+\\"/g, "\\\"b\\\":\\\"BUILD_ID\\\"")
-                .replace(/"b":"[^"]+"/g, "\"b\":\"BUILD_ID\"");
-            const routes = [
-              "index.html","404.html","login.html","signup.html","verify.html",
-              "forgot-password.html","home.html","books.html","dashboard.html","notes.html",
-              "marking-keys.html","settings.html","help.html","admin.html"
-            ];
-            fs.mkdirSync("/tmp/committed-web", { recursive: true });
-            for (const r of routes) {
-              fs.writeFileSync(
-                path.join("/tmp/committed-web", r),
-                stripBuildIds(fs.readFileSync(path.join("web", r), "utf8")),
-              );
-            }
-          '
-          npm run build:next
+          # Compare the ENTIRE exported tree (HTML, JS chunks, CSS, RSC payloads,
+          # edge assets). Stripping /_next/static paths used to let stale client
+          # JavaScript ship with a green check.
+          node scripts/verify-web-freshness.mjs --snapshot
+          # "build" regenerates ./web from source (it no longer just checks files).
           npm run build
-          node -e '
-            const fs = require("fs");
-            const path = require("path");
-            const stripBuildIds = (html) =>
-              html
-                .replace(/\/_next\/static\/[^"'\''\s>\\]+/g, "/_next/static/HASH")
-                .replace(/\\"b\\":\\"[^\\"]+\\"/g, "\\\"b\\\":\\\"BUILD_ID\\\"")
-                .replace(/"b":"[^"]+"/g, "\"b\":\"BUILD_ID\"");
-            for (const r of fs.readdirSync("/tmp/committed-web")) {
-              const expected = fs.readFileSync(path.join("/tmp/committed-web", r), "utf8");
-              const actual = stripBuildIds(fs.readFileSync(path.join("web", r), "utf8"));
-              if (expected !== actual) {
-                console.error(`Stale ./web/${r}: run "npm run build:next" and commit ./web!`);
-                process.exit(1);
-              }
-            }
-            console.log("Freshness check passed: committed ./web matches freshly built source.");
-          '
+          node scripts/verify-web-freshness.mjs --compare
       - run: npm test

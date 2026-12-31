@@ -5,6 +5,9 @@ const nextConfig: NextConfig = {
   // whose dashboard asset directory is `web`) serves the new Next.js build
   // directly with zero Node runtime and zero dashboard reconfiguration!
   output: "export",
+  // Fixed build ID so a fresh build is byte-comparable with the committed ./web
+  // tree. CI diffs the entire directory (chunks + RSC payloads), not just HTML.
+  generateBuildId: async () => "studymw-static",
   // Keep `next dev`'s HMR/type artifacts out of the production static export.
   distDir: process.env.NODE_ENV === "development" ? ".next" : "web",
   // Permit the local and Arena proxy origins used for the development preview.

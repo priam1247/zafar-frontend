@@ -11,7 +11,6 @@ const { createStaticServer } = require("../server.js");
 const ROOT = path.resolve(import.meta.dirname, "..");
 const WEB = path.join(ROOT, "web");
 const SRC = path.join(ROOT, "src");
-const AUTH_REF = path.join(ROOT, "studymw-auth-next");
 
 const EXPECTED_KOYEB_API = "https://bloody-brigitta-ahzafar-de9b1709.koyeb.app";
 const EXPECTED_GOOGLE_CLIENT_ID =
@@ -54,20 +53,11 @@ after(async () => {
   }
 });
 
-test("reference folder studymw-auth-next remains intact and untouched", () => {
-  assert.ok(fs.existsSync(AUTH_REF), "studymw-auth-next directory must exist");
-  for (const rel of [
-    "package.json",
-    "src/app/layout.tsx",
-    "src/components/AuthScreen.tsx",
-    "src/components/VerifyScreen.tsx",
-    "src/components/HeroHeader.tsx",
-    "src/components/PhoneShell.tsx",
-    "public/hero.webp",
-  ]) {
+test("No dead prototype apps remain in the repository", () => {
+  for (const folder of ["studymw-auth-next", "study-malawi"]) {
     assert.ok(
-      fs.existsSync(path.join(AUTH_REF, rel)),
-      `studymw-auth-next/${rel} must remain intact`,
+      !fs.existsSync(path.join(ROOT, folder)),
+      `${folder} prototype must not be committed (V21/M8)`,
     );
   }
 });
@@ -172,8 +162,8 @@ test("Domain root (/) and Auth pages (Login, Sign Up, Verify Email) render real 
   const signupHtml = fs.readFileSync(path.join(WEB, "signup.html"), "utf8");
   assert.ok(signupHtml.includes("Sign Up"), "signup.html renders Sign Up header");
   assert.ok(
-    signupHtml.includes("Username"),
-    "signup.html renders floating Username field",
+    signupHtml.includes("Display name"),
+    "signup.html renders the Display name field (not a login credential)",
   );
   assert.ok(
     signupHtml.includes("Terms of Service") &&
@@ -356,7 +346,10 @@ test("PR #64 palette, standalone Primary Papers route, and explicit quota resour
   assert.ok(shell.includes('href: "/primary-papers"') && shell.includes('label: "Primary Papers"'));
   assert.ok(shelf.includes('title: "Primary Papers"') && shelf.includes('activeSection === "primary"'));
   assert.ok(shelf.includes('destination.pathname = "/primary-papers"'));
-  assert.ok(redirects.includes("/primary-papers.html /primary-papers 301"));
+  assert.ok(
+    /\/primary-papers\.html\s+\/primary-papers\s+301/.test(redirects),
+    "legacy .html primary-papers bookmark redirects to the clean route",
+  );
 
   assert.ok(shell.includes("remaining today") && shell.includes("quotaNoun(quotaBadge.section"));
   assert.ok(settings.includes("remaining`"));
@@ -483,7 +476,8 @@ test("Home landing uses live catalogue/config data and only links to real shelve
   const apiSource = fs.readFileSync(path.join(SRC, "lib/api.ts"), "utf8");
   assert.ok(homeSource.includes('activeTab="home"') && homeSource.includes("Moni,"));
   assert.ok(homeSource.includes('"/drive/summary"') && homeSource.includes("summary.featured"));
-  assert.ok(homeSource.includes("summary?.sections.papers") && homeSource.includes("summary?.sections.primary"));
+  assert.ok(homeSource.includes("summary?.sections?.papers") && homeSource.includes("summary?.sections?.primary"));
+  assert.ok(homeSource.includes('typeof data.sections === "object"'), "home validates the summary shape before rendering");
   assert.ok(homeSource.includes("/primary-papers") && homeSource.includes("/marking-keys"));
   assert.ok(apiSource.includes('export const HOME_ROUTE = "/home"') && apiSource.includes("HomeSummary"));
   assert.ok(!homeSource.includes("home-search") && !homeSource.includes("SEARCH_SECTIONS"));
@@ -592,13 +586,19 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
       !demoSource.includes("/drive/confirm/"),
     "Demo mode mirrors free tickets and proxy-side allowance claims",
   );
+  const demoHost = fs.readFileSync(path.join(SRC, "lib/demo-host.ts"), "utf8");
   assert.ok(
-    demoSource.includes("isDemoHostAllowed") &&
-      demoSource.includes("purgeDemoToken") &&
+    demoHost.includes("isDemoHostAllowed") &&
+      demoHost.includes("purgeDemoToken") &&
+      demoHost.includes('h.endsWith(".e2b.app")') &&
       demoSource.includes("Demo mode is not available on this site.") &&
       !demoSource.includes("library.zafarh.dpdns.org") &&
       !demoSource.includes("studymw.netlibrary.dpdns.org"),
     "Demo mode is gated to local/preview hosts and unreachable on production",
+  );
+  assert.ok(
+    apiSource.includes('await import("./demo")') && !apiSource.includes('from "./demo";'),
+    "fake demo sandbox is dynamically imported, not shipped in every page bundle",
   );
   assert.ok(
     utilsSource.includes("secondsUntilUtcMidnight"),
@@ -634,20 +634,30 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
       apiSource.includes("BCRYPT_MAX_PASSWORD_BYTES"),
     "api.ts wires logout, refresh, profile sync, display-name update, library health, and 72-byte password guard",
   );
+  const reportDialog = fs.readFileSync(
+    path.join(SRC, "components/ReportFileDialog.tsx"),
+    "utf8",
+  );
   assert.ok(
-    !shelfSource.includes("openReportDialog") &&
-      !shelfSource.includes("reportDoc"),
-    "ShelfScreen cards have no Report button or modal",
+    shelfSource.includes("ReportFileDialog") && shelfSource.includes("reportDoc"),
+    "ShelfScreen cards offer the report path again",
+  );
+  assert.ok(
+    reportDialog.includes('"/reports"') && reportDialog.includes("file_id") &&
+      !reportDialog.includes("file_name:"),
+    "report dialog posts only the contract's fields to /reports",
   );
 
   const authSource = fs.readFileSync(
     path.join(SRC, "components/AuthScreen.tsx"),
     "utf8",
   );
+  const validationSource = fs.readFileSync(path.join(SRC, "lib/validation.ts"), "utf8");
   assert.ok(
-    authSource.includes("googlemail") &&
-      authSource.includes("BCRYPT_MAX_PASSWORD_BYTES"),
-    "AuthScreen accepts @gmail.com/@googlemail.com and enforces 72-byte password cap",
+    authSource.includes('from "@/lib/validation"') &&
+      validationSource.includes("googlemail") &&
+      validationSource.includes("BCRYPT_MAX_PASSWORD_BYTES"),
+    "AuthScreen uses the shared Gmail + 72-byte validation rules (behaviour tests cover them)",
   );
 
   for (const folder of [
@@ -680,53 +690,6 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
   );
 });
 
-test("compareShelfTitles puts A-Z titles first and leading numbers/hashes at the end", () => {
-  const sample = [
-    "1Bp DN-1Bp DN.pdf",
-    "15a9d4-15a9d4.pdf",
-    "Senior_Secondary_Biology-Ussen_Fatch.pdf",
-    "AGRIC_FORM_4.pdf",
-    "1dBRC5-1dBRC5.pdf",
-    "Mathematics Form 2.pdf",
-    "2023 Physics Paper 1.pdf",
-  ];
-  const LEADING_LETTER_RE = /^[A-Za-z]/;
-  const compare = (rawA, rawB, dir = "asc") => {
-    const a = String(rawA).replace(/\.pdf$/i, "").replace(/_/g, " ").trim();
-    const b = String(rawB).replace(/\.pdf$/i, "").replace(/_/g, " ").trim();
-    const aLet = LEADING_LETTER_RE.test(a);
-    const bLet = LEADING_LETTER_RE.test(b);
-    if (aLet !== bLet) return aLet ? -1 : 1;
-    const cmp = a.localeCompare(b, undefined, {
-      numeric: true,
-      sensitivity: "base",
-    });
-    return dir === "desc" ? -cmp : cmp;
-  };
-
-  const asc = sample.slice().sort((a, b) => compare(a, b, "asc"));
-  assert.deepEqual(asc.slice(0, 3), [
-    "AGRIC_FORM_4.pdf",
-    "Mathematics Form 2.pdf",
-    "Senior_Secondary_Biology-Ussen_Fatch.pdf",
-  ]);
-  assert.ok(
-    asc.slice(3).every((name) => /^[0-9]/.test(name)),
-    "All digit-leading / hash filenames must sort after every A-Z filename",
-  );
-
-  const desc = sample.slice().sort((a, b) => compare(a, b, "desc"));
-  assert.deepEqual(desc.slice(0, 3), [
-    "Senior_Secondary_Biology-Ussen_Fatch.pdf",
-    "Mathematics Form 2.pdf",
-    "AGRIC_FORM_4.pdf",
-  ]);
-  assert.ok(
-    desc.slice(3).every((name) => /^[0-9]/.test(name)),
-    "Even in Z->A, digit-leading / hash filenames stay at the end",
-  );
-});
-
 test("Full-page maintenance screen blocks everyone except the owner, and login stays open", () => {
   const gate = fs.readFileSync(path.join(SRC, "components/MaintenanceGate.tsx"), "utf8");
   const screen = fs.readFileSync(path.join(SRC, "components/MaintenanceScreen.tsx"), "utf8");
@@ -737,12 +700,17 @@ test("Full-page maintenance screen blocks everyone except the owner, and login s
   const css = fs.readFileSync(path.join(SRC, "app/globals.css"), "utf8");
 
   assert.ok(layout.includes("<MaintenanceGate>"), "gate wraps every route");
-  assert.ok(gate.includes("fetchSiteConfig(true)") && gate.includes("POLL_MS"), "config is force-checked on a poll");
+  assert.ok(gate.includes("fetchSiteConfig(force)") && gate.includes("POLL_MS"), "config is checked with a force flag and a poll interval");
   assert.ok(gate.includes("document.visibilityState") && gate.includes("pathname"), "rechecks on focus, visibility and route change");
   for (const route of ["/login", "/signup", "/verify", "/forgot-password"]) {
     assert.ok(gate.includes(`"${route}"`), `${route} must never be blocked`);
   }
-  assert.ok(gate.includes("serverRole === \"owner\"") && !gate.includes("isAdminRole"), "only the owner bypasses the gate");
+  assert.ok(
+    gate.includes('who?.role === "owner"') &&
+      !gate.includes("jwtPayload(token)") &&
+      !gate.includes("isAdminRole"),
+    "only a server-confirmed owner bypasses the gate (no unverified JWT claim)",
+  );
   assert.ok(api.includes("peekSiteConfig"), "cached config seeds the gate's first paint");
   assert.ok(gate.includes("isDemoMode()") && gate.includes('"maintenance"'), "demo-only visual preview is gated");
 

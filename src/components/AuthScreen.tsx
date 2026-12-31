@@ -20,7 +20,6 @@ import type { LegalDocKind } from "./LegalModal";
 import { useToast } from "./ToastProvider";
 import {
   ApiError,
-  BCRYPT_MAX_PASSWORD_BYTES,
   GOOGLE_CLIENT_ID,
   HOME_ROUTE,
   fetchCurrentUserProfile,
@@ -33,8 +32,13 @@ import {
   postJSON,
   setMe,
   setToken,
-  utf8ByteLength,
 } from "@/lib/api";
+import {
+  displayNameError,
+  loginIdentifierError,
+  passwordError,
+  signupEmailError,
+} from "@/lib/validation";
 import { setPendingAuth } from "@/lib/pending-auth";
 import { preservePreviewParams, usePreviewHref } from "@/lib/navigation";
 
@@ -76,10 +80,6 @@ declare global {
   }
 }
 
-const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const USERNAME_RE = /^[a-zA-Z0-9_]+$/;
-const GMAIL_RE = /@(?:gmail|googlemail)\.com$/i;
-
 // Keep the motion-heavy legal document modal out of the initial login bundle.
 const LegalModal = dynamic(
   () => import("./LegalModal").then((module) => module.LegalModal),
@@ -105,6 +105,8 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
   const isLogin = mode === "login";
 
   const [username, setUsername] = useState("");
+  // Shared phones: default to a session-only token (H3).
+  const [keepSignedIn, setKeepSignedIn] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [terms, setTerms] = useState(false);
@@ -294,7 +296,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
         return;
       }
       forgetAdminHint();
-      setToken(data.access_token, true);
+      setToken(data.access_token, keepSignedIn);
       const claims = jwtPayload(credential) || {};
       setMe({
         name: typeof claims.name === "string" ? claims.name : "",
@@ -422,36 +424,19 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
     const nextErrors: AuthErrors = {};
 
     if (mode === "signup") {
-      if (trimmedUsername.length < 3) {
-        nextErrors.username = "Username must be at least 3 characters";
-      } else if (!USERNAME_RE.test(trimmedUsername)) {
-        nextErrors.username = "Only letters, numbers, and underscores";
-      }
-      if (!EMAIL_RE.test(trimmedEmail)) {
-        nextErrors.email = "Enter a valid email address";
-      } else if (!GMAIL_RE.test(trimmedEmail)) {
-        nextErrors.email =
-          "Use a @gmail.com address — that is where we send your verification code";
-      }
-      if (password.length < 8) {
-        nextErrors.password = "Password must be at least 8 characters";
-      } else if (
-        password.length > 128 ||
-        utf8ByteLength(password) > BCRYPT_MAX_PASSWORD_BYTES
-      ) {
-        nextErrors.password =
-          "Password must be at most 72 characters (or 72 bytes)";
-      }
+      const nameErr = displayNameError(trimmedUsername);
+      if (nameErr) nextErrors.username = nameErr;
+      const mailErr = signupEmailError(trimmedEmail);
+      if (mailErr) nextErrors.email = mailErr;
+      const pwErr = passwordError(password);
+      if (pwErr) nextErrors.password = pwErr;
       if (!terms) {
         nextErrors.terms = "Please agree to the Terms to continue";
       }
     } else {
-      // Login accepts either email or legacy username (min 3 chars)
-      if (!trimmedEmail || trimmedEmail.length < 3) {
-        nextErrors.email = "Enter your email address or username";
-      } else if (trimmedEmail.includes("@") && !EMAIL_RE.test(trimmedEmail)) {
-        nextErrors.email = "Enter a valid email address";
-      }
+      // Login accepts either email or a legacy username (min 3 chars).
+      const idErr = loginIdentifierError(trimmedEmail);
+      if (idErr) nextErrors.email = idErr;
       if (password.length < 6) {
         nextErrors.password = "Enter your password";
       }
@@ -485,7 +470,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
           fields,
         );
         forgetAdminHint();
-        setToken(data.access_token, true);
+        setToken(data.access_token, keepSignedIn);
         setMe({
           email: trimmedEmail.includes("@") ? trimmedEmail : "",
           name: !trimmedEmail.includes("@") ? trimmedEmail : "",
@@ -614,18 +599,18 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
           )}
 
           <form noValidate onSubmit={handleSubmit}>
-            {/* Username (Sign Up only — stored as the account display name) */}
+            {/* Display name (Sign Up only — the backend stores it as a name, not a login) */}
             {mode === "signup" && (
               <TextField
                 id="username"
                 name="username"
-                label="Username"
+                label="Display name"
                 value={username}
                 onChange={(v) => {
                   setUsername(v);
                   clearFieldError("username");
                 }}
-                autoComplete="username"
+                autoComplete="nickname"
                 enterKeyHint="next"
                 error={errors.username}
                 inputRef={usernameRef}
@@ -637,7 +622,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
             <TextField
               id="email"
               name="email"
-              label={isLogin ? "Email or username" : "Email address"}
+              label="Email address"
               type={isLogin ? "text" : "email"}
               icon={Mail}
               value={email}
@@ -648,7 +633,7 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
               inputMode="email"
               autoComplete={isLogin ? "username" : "email"}
               enterKeyHint="next"
-              placeholder={isLogin ? "you@gmail.com" : "you@gmail.com"}
+              placeholder="you@gmail.com"
               error={errors.email}
               wrapperClassName={isLogin ? "mt20" : ""}
               inputRef={emailRef}
@@ -699,7 +684,15 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
             {/* Forgot password (Login only) */}
             {isLogin && (
               <div className="link-row">
-                <span />
+                <label className="keep-signed" htmlFor="keepSignedIn">
+                  <input
+                    id="keepSignedIn"
+                    type="checkbox"
+                    checked={keepSignedIn}
+                    onChange={(e) => setKeepSignedIn(e.target.checked)}
+                  />
+                  Keep me signed in
+                </label>
                 <Link
                   href={withPreview(
                     email.trim()
@@ -804,6 +797,17 @@ export function AuthScreen({ mode }: { mode: AuthMode }) {
                   </span>
                 )}
               </div>
+              <p className="google-consent">
+                Continuing with Google creates or signs in to an account and
+                means you agree to the{" "}
+                <button type="button" className="linkish" onClick={() => setLegalDoc("terms")}>
+                  Terms of Service
+                </button>{" "}
+                and{" "}
+                <button type="button" className="linkish" onClick={() => setLegalDoc("privacy")}>
+                  Privacy Policy
+                </button>.
+              </p>
             </>
           )}
 

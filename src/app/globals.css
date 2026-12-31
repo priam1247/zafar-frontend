@@ -24,7 +24,7 @@
   /* Shared palette exposed as utilities across auth and signed-in screens */
   --color-ink: #171717;
   --color-ink-2: #4b5563;
-  --color-ink-3: #6b7280;
+  --color-ink-3: #5f6672;
   --color-primary: #1d7390;
   --color-primary-deep: #16607a;
   --color-primary-soft: #e7f0f2;
@@ -44,7 +44,7 @@
   --paper: #ffffff;
   --ink: #171717;
   --ink-2: #4b5563;
-  --ink-3: #6b7280;
+  --ink-3: #5f6672;
   --primary: #1d7390; /* brand accent */
   --primary-deep: #16607a;
   --primary-soft: #e7f0f2;
@@ -2669,7 +2669,8 @@ select.select-clean {
   text-transform: uppercase;
 }
 
-.home-greeting h1 {
+.home-greeting h1,
+.home-greeting .home-greeting-title {
   margin: 5px 0 0;
   color: var(--ink);
   font-family: var(--font-display);
@@ -3645,4 +3646,134 @@ select.select-clean {
   .maint-dot {
     animation: none;
   }
+}
+
+/* Branded route error boundary (V13). */
+.route-error {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg);
+}
+
+.route-error-card {
+  width: min(100%, 420px);
+  padding: 28px;
+  border: 1.5px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+  text-align: center;
+}
+
+.route-error-kicker {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--primary-deep);
+}
+
+.route-error-card h1 {
+  margin: 10px 0;
+  font-family: var(--font-display);
+  font-size: 24px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.route-error-text {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.6;
+  color: var(--ink-2);
+}
+
+.route-error-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+/* Session choice + Google consent: compact so the auth card still fits one phone screen. */
+.keep-signed {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+
+.keep-signed input {
+  width: 14px;
+  height: 14px;
+  accent-color: #1f6f8b;
+}
+
+.google-consent {
+  margin: 10px 0 0;
+  font-size: 11px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--ink-3);
+}
+
+/* Neutral first-paint state for protected routes (M1: no content flash). */
+.gate-checking {
+  min-height: 100dvh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: var(--bg);
+}
+
+.gate-checking-card {
+  width: min(100%, 360px);
+  padding: 28px;
+  border: 1.5px solid var(--line);
+  border-radius: 18px;
+  background: var(--paper);
+  text-align: center;
+}
+
+.gate-checking-kicker {
+  margin: 0;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--primary-deep);
+}
+
+.gate-checking-spinner {
+  display: block;
+  width: 26px;
+  height: 26px;
+  margin: 18px auto;
+  border: 2.5px solid var(--line);
+  border-top-color: var(--primary-deep);
+  border-radius: 50%;
+  animation: gate-spin 0.8s linear infinite;
+}
+
+@keyframes gate-spin { to { transform: rotate(360deg); } }
+
+.gate-checking-card h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink);
+}
+
+.gate-checking-card p:last-child {
+  margin: 8px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--ink-2);
 }

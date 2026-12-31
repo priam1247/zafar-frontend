@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Mail } from "lucide-react";
 import { HeroHeader } from "./HeroHeader";
@@ -87,13 +88,6 @@ export function VerifyScreen({
     return () => clearTimeout(id);
   }, [secondsLeft]);
 
-  function goToSignIn(verified: boolean) {
-    const query = verified
-      ? `/login?email=${encodeURIComponent(email)}&verified=1`
-      : `/login?email=${encodeURIComponent(email)}`;
-    router.push(withPreview(query));
-  }
-
   async function sendFreshCode() {
     if (resending || !email) return;
     setResending(true);
@@ -108,10 +102,14 @@ export function VerifyScreen({
     } catch (err) {
       const code = err instanceof ApiError ? err.code || "" : "";
       if (code === "resend_unavailable") {
-        // Account is missing or already verified: sign-in is the next step,
-        // not an error message.
-        showToast("That email is already verified — sign in instead.");
-        goToSignIn(true);
+        // The backend uses one neutral code for a missing account, an already
+        // verified account and other non-resendable states. Never claim the
+        // address is verified — a typo would send the student to a login that
+        // cannot work with a false "verified" success banner.
+        setOtpError(
+          "We can't resend a code for this address. Check it, sign in, or create an account.",
+        );
+        showToast("Check the email address, or sign in if it's already verified.");
         return;
       }
       setOtpError(friendlyAuthError(err));
@@ -178,7 +176,10 @@ export function VerifyScreen({
         code === "rate_limited" ||
         (err instanceof ApiError && err.status === 429)
       ) {
-        setSecondsLeft(0);
+        // A rate limit must not unlock the Resend button; keep the cooldown
+        // running instead of inviting another throttled request (L1).
+        setSecondsLeft((s) => Math.max(s, RESEND_SECONDS));
+        setCodeExpired(false);
       }
       setOtpError(friendlyAuthError(err));
     }
@@ -228,6 +229,23 @@ export function VerifyScreen({
             </span>
           </div>
         </div>
+
+        {/* Registering the same email twice keeps the FIRST password on the
+            backend. Say so plainly and offer the real remedy (V6). */}
+        <p className="small-note" style={{ marginTop: 12, textAlign: "left" }}>
+          Signed up before with a different password? The first password you
+          chose still applies. If you can&apos;t remember it, verify this code
+          and use{" "}
+          <Link
+            href={withPreview(
+              email ? `/forgot-password?email=${encodeURIComponent(email)}` : "/forgot-password",
+            )}
+            style={{ color: "var(--primary-deep)", fontWeight: 600 }}
+          >
+            Forgot password?
+          </Link>{" "}
+          to set a new one.
+        </p>
 
         {codeExpired && (
           <div className="notice ok" role="status" style={{ marginTop: 0 }}>

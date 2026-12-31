@@ -202,7 +202,7 @@ revoke an already-issued link. That is acceptable: the TTL is short and the
 frontend gate hides the UI. If a hard stop is ever needed, add a check in the
 proxy worker (a separate deploy) or shorten the TTL during maintenance; do
 **not** extend ticket lifetime, and do not leave a permanent unsigned link
-fallback (see `docs/backend-changes.md` §1).
+fallback (see `docs/archive/backend-changes.md` §1).
 
 ---
 
@@ -376,4 +376,4 @@ again.
 - [`maintenance-design-diagram.svg`](maintenance-design-diagram.svg) — drawn wireframe + flow.
 - [`admin-portal.md`](admin-portal.md) — full `/admin/*` contract, roles, audit, TOTP.
 - [`deploy-cloudflare-koyeb.md`](deploy-cloudflare-koyeb.md) — origins, env vars, hosts.
-- [`backend-changes.md`](backend-changes.md), [`backend-alignment.md`](backend-alignment.md) — historical backend to-do records (superseded sections marked).
+- [`archive/backend-changes.md`](archive/backend-changes.md), [`archive/backend-alignment.md`](archive/backend-alignment.md) — historical backend to-do records (superseded sections marked).

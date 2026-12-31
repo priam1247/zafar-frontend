@@ -6,9 +6,8 @@ import { CircleAlert, Eye, EyeOff, Lock } from "lucide-react";
 import type { LucideIcon } from "lucide-react";
 
 /**
- * Label-over-input fields — ported 1:1 from `study-malawi/app/_ui.tsx`
- * (`TextField` + `PasswordField`) and styled with the blueprint `.field` /
- * `.control` rules in `globals.css`.
+ * Label-over-input fields (`TextField` + `PasswordField`) styled with the
+ * `.field` / `.control` rules in `globals.css`.
  *
  * Behaviour (validation strings, error wiring, autocomplete) is owned by the
  * screens; these components are presentation + accessibility only.

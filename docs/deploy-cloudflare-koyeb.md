@@ -16,11 +16,11 @@ Two hosts, two halves, one contract. This runbook covers how the Next.js 16 stat
 - **Rebuilding after editing `src/` or `public/`:**
   ```bash
   npm run typecheck
-  npm run build:next   # Cleans ./web and runs `next build`
-  npm run build        # Runs scripts/verify-web-export.mjs (checks routes, assets & zero __next_error__)
+  npm run lint
+  npm run build        # Cleans ./web, runs `next build`, verifies the export and the generated edge files
   npm test
   ```
-  Commit the regenerated `./web` folder along with your source changes. GitHub Actions CI (`tests.yml`) enforces a freshness diff check and fails any PR where `./web` does not match `src/`.
+  `npm run build` **builds** — it always regenerates `./web` from source, so a deploy can never upload a stale bundle. Commit the regenerated `./web` folder along with your source changes. GitHub Actions CI (`tests.yml`) snapshots the committed tree, rebuilds from source and compares **every file** (HTML, JS chunks, CSS, RSC payloads, edge assets), failing any PR where `./web` differs. `scripts/edge-config.mjs` is the single source for `public/_headers`, `public/_redirects` and `public/robots.txt`; `server.js` reads those files too.
 - **Node.js version:** `22` (`.nvmrc` and `package.json` `engines.node >= 22.0.0`).
 - **Build-time environment variables** (documented in `.env.example`, defaulted in `src/lib/api.ts`):
   - `NEXT_PUBLIC_API_BASE_URL=https://bloody-brigitta-ahzafar-de9b1709.koyeb.app`
@@ -78,4 +78,4 @@ curl -sI https://studymw.netlibrary.dpdns.org/register.html | head -n 5
 
 - **Keep Cloudflare Rocket Loader OFF:** Rocket Loader rewrites script execution order and can interfere with Google Identity Services and React hydration.
 - **Edge Headers & Redirects:** `public/_headers` and `public/_redirects` are copied into `web/` during `npm run build:next` and enforced automatically by Cloudflare Workers Static Assets (`no-cache` on HTML routes, `immutable` 1-year cache on `/_next/static/*`, `noindex` + `DENY` framing on `/admin`).
-- **Koyeb Cold Starts & Timeouts:** Free/eco Koyeb instances sleep when idle. `ToastProvider.tsx` sends a non-blocking `/health` warm-up ping once per session, and `src/lib/api.ts` uses tiered timeouts (`15s` standard requests, `45s` + automatic retry for `/drive/papers` and `/drive/categories`, `60s` download ticket, `90s` file stream) so cold Drime library listings succeed without premature aborts.
+- **Koyeb Cold Starts & Timeouts:** Free/eco Koyeb instances sleep when idle. `ToastProvider.tsx` sends a non-blocking `/health` warm-up ping once per session, and `src/lib/api.ts` uses tiered timeouts (`15s` standard requests, `45s` + automatic retry for `/drive/papers` and `/drive/categories`, `60s` download ticket). Response bodies stay covered by the same timeout (see `settleFetchResponse`), so cold Drime library listings succeed without premature aborts or hung spinners.

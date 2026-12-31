@@ -1,8 +1,10 @@
 /**
  * Zero-dependency static preview server for Study Malawi (`web/`).
- * Emulates Cloudflare Pages / Workers static routing + `_redirects`:
+ * Mirrors Cloudflare Workers static routing by reading the SAME generated
+ * `public/_redirects` and `public/_headers` the edge uses (M10):
  *  - Clean URLs (`/login` -> `web/login.html`, `/` -> `web/index.html`)
- *  - Legacy `.html` and retired routes (`_redirects` 301s, preserving query strings)
+ *  - Legacy `.html` and retired routes (301s, preserving query strings)
+ *  - Real edge headers: CSP, frame protection, HSTS, no-cache HTML, immutable chunks
  *  - Binds to `0.0.0.0` so Arena / E2B live previews work out of the box.
  */
 
@@ -11,6 +13,7 @@ const fs = require("fs");
 const path = require("path");
 
 const OUT_DIR = path.join(__dirname, "web");
+const PUBLIC_DIR = path.join(__dirname, "public");
 const HOST = process.env.HOST || "0.0.0.0";
 const PORT = Number(process.env.PORT) || 4173;
 
@@ -31,35 +34,68 @@ const MIME_TYPES = {
   ".woff2": "font/woff2",
 };
 
-const REDIRECTS = new Map([
-  ["/index.html", "/"],
-  ["/login.html", "/login"],
-  ["/register", "/signup"],
-  ["/register/", "/signup"],
-  ["/register.html", "/signup"],
-  ["/verify.html", "/verify"],
-  ["/home.html", "/home"],
-  ["/books.html", "/books"],
-  ["/dashboard.html", "/dashboard"],
-  ["/primary-papers.html", "/primary-papers"],
-  ["/papers", "/dashboard"],
-  ["/papers/", "/dashboard"],
-  ["/notes.html", "/notes"],
-  ["/marking-keys.html", "/marking-keys"],
-  ["/settings.html", "/settings"],
-  ["/help.html", "/help"],
-  ["/admin.html", "/admin"],
-  ["/favorites", "/books"],
-  ["/favorites/", "/books"],
-  ["/favorites.html", "/books"],
-  ["/downloads", "/books"],
-  ["/downloads/", "/books"],
-  ["/downloads.html", "/books"],
-]);
+/** Parse `_redirects`: `from  to  301`, ignoring comments/blank lines. */
+function readRedirects() {
+  const map = new Map();
+  const text = fs.readFileSync(path.join(PUBLIC_DIR, "_redirects"), "utf8");
+  for (const line of text.split(/\r?\n/)) {
+    const clean = line.trim();
+    if (!clean || clean.startsWith("#")) continue;
+    const parts = clean.split(/\s+/);
+    if (parts.length >= 2) map.set(parts[0], parts[1]);
+  }
+  return map;
+}
+
+/** Parse `_headers`: a path/glob followed by indented `Name: value` lines. */
+function readHeaders() {
+  const rules = [];
+  let current = null;
+  const text = fs.readFileSync(path.join(PUBLIC_DIR, "_headers"), "utf8");
+  for (const line of text.split(/\r?\n/)) {
+    if (!line.trim() || line.trim().startsWith("#")) continue;
+    if (!/^\s/.test(line)) {
+      current = { pattern: line.trim(), headers: {} };
+      rules.push(current);
+      continue;
+    }
+    const idx = line.indexOf(":");
+    if (current && idx > 0) {
+      current.headers[line.slice(0, idx).trim()] = line.slice(idx + 1).trim();
+    }
+  }
+  return rules;
+}
+
+function globToRegex(pattern) {
+  const escaped = pattern.replace(/[.+?^${}()|[\]\\]/g, "\\$&").replace(/\*/g, ".*");
+  return new RegExp(`^${escaped}$`);
+}
+
+const REDIRECTS = readRedirects();
+const HEADER_RULES = readHeaders()
+  .map((r) => ({ ...r, regex: globToRegex(r.pattern), specificity: r.pattern.replace(/\*/g, "").length }))
+  .sort((a, b) => a.specificity - b.specificity);
+
+/** Cloudflare-like: apply rules from least to most specific, merging headers. */
+function headersFor(pathname) {
+  const out = {};
+  for (const rule of HEADER_RULES) {
+    if (rule.regex.test(pathname)) Object.assign(out, rule.headers);
+  }
+  return out;
+}
 
 function resolveStaticFile(urlPathname) {
+  let decoded;
+  try {
+    decoded = decodeURIComponent(urlPathname);
+  } catch {
+    // Malformed percent-encoding is a 404, not a 500 (M10).
+    return null;
+  }
   const safeRel = path
-    .normalize(decodeURIComponent(urlPathname))
+    .normalize(decoded)
     .replace(/^(\.\.(\/|\\|$))+/, "");
   const exact = path.join(OUT_DIR, safeRel);
   if (!exact.startsWith(OUT_DIR)) return null;
@@ -87,9 +123,10 @@ function resolveStaticFile(urlPathname) {
 
 function createStaticServer() {
   return http.createServer((req, res) => {
+    let pathname = "/";
     try {
       const parsed = new URL(req.url || "/", "http://localhost");
-      const pathname = parsed.pathname;
+      pathname = parsed.pathname;
       const search = parsed.search || "";
 
       if (REDIRECTS.has(pathname)) {
@@ -103,13 +140,9 @@ function createStaticServer() {
       if (filePath) {
         const ext = path.extname(filePath).toLowerCase();
         const contentType = MIME_TYPES[ext] || "application/octet-stream";
-        const isImmutable = pathname.startsWith("/_next/static/");
         res.writeHead(200, {
           "Content-Type": contentType,
-          "X-Content-Type-Options": "nosniff",
-          "Cache-Control": isImmutable
-            ? "public, max-age=31536000, immutable"
-            : "no-cache",
+          ...headersFor(pathname),
         });
         if (req.method === "HEAD") {
           res.end();
@@ -147,4 +180,4 @@ if (require.main === module) {
   });
 }
 
-module.exports = { createStaticServer, REDIRECTS, resolveStaticFile };
+module.exports = { createStaticServer, REDIRECTS, headersFor, resolveStaticFile };

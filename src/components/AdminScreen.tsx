@@ -21,6 +21,13 @@ import {
 } from "@/lib/api";
 import { useFocusTrap } from "@/lib/use-focus-trap";
 import {
+  LIMIT_KEYS,
+  changedSettingsPatch,
+  type SettingsBaseline,
+  type SettingsForm,
+  type LimitKey,
+} from "@/lib/settings-diff";
+import {
   cn,
   formatAdminBytes,
   formatWhen,
@@ -257,6 +264,11 @@ export function AdminScreen() {
     marking_keys: string;
   }>({ papers: "", books: "", notes: "", marking_keys: "" });
   const [savingSettings, setSavingSettings] = useState(false);
+  // Never let a Save on an unloaded/failed panel write blank defaults over the
+  // live settings (V2). The baseline is the last successfully loaded object.
+  const [settingsLoaded, setSettingsLoaded] = useState(false);
+  const settingsBaseline = useRef<SettingsBaseline | null>(null);
+  const [limitErrors, setLimitErrors] = useState<Partial<Record<LimitKey, string>>>({});
 
   const [auditRows, setAuditRows] = useState<AuditRow[]>([]);
   const [opsData, setOpsData] = useState<OpsData | null>(null);
@@ -305,10 +317,29 @@ export function AdminScreen() {
     (t) => adminMe?.role && t.roles.includes(adminMe.role),
   );
 
+  /** Complete the WAI-ARIA tabs pattern: arrow keys/Home/End move between tabs. */
+  function handleTabKeyDown(e: React.KeyboardEvent<HTMLDivElement>) {
+    const tabs = allowedTabs;
+    if (tabs.length === 0) return;
+    const current = tabs.findIndex((t) => t.id === activeTab);
+    let next = -1;
+    if (e.key === "ArrowRight") next = (current + 1) % tabs.length;
+    else if (e.key === "ArrowLeft") next = (current - 1 + tabs.length) % tabs.length;
+    else if (e.key === "Home") next = 0;
+    else if (e.key === "End") next = tabs.length - 1;
+    else return;
+    e.preventDefault();
+    setActiveTab(tabs[next].id);
+    requestAnimationFrame(() => {
+      document.getElementById(`admin-tab-${tabs[next].id}`)?.focus();
+    });
+  }
+
   const loadPanel = useCallback(
     async (tab: AdminTab) => {
       const requestId = ++panelLoadSeqRef.current;
       setPanelLoading(true);
+      if (tab === "settings") setSettingsLoaded(false);
       try {
         if (tab === "overview") {
           const r = await adminRequest<OverviewData>("/admin/overview?days=14");
@@ -347,20 +378,28 @@ export function AdminScreen() {
           setFeaturedText(
             Array.isArray(s.featured) ? s.featured.join("\n") : "",
           );
+          const featured = Array.isArray(s.featured) ? s.featured.map(String) : [];
+          const loadedLimits: Partial<Record<LimitKey, number>> = {};
+          LIMIT_KEYS.forEach((k) => {
+            if (typeof s.limits?.[k] === "number") loadedLimits[k] = s.limits[k] as number;
+          });
           setLimits({
-            papers:
-              typeof s.limits?.papers === "number"
-                ? String(s.limits.papers)
-                : "",
-            books:
-              typeof s.limits?.books === "number" ? String(s.limits.books) : "",
-            notes:
-              typeof s.limits?.notes === "number" ? String(s.limits.notes) : "",
+            papers: loadedLimits.papers !== undefined ? String(loadedLimits.papers) : "",
+            books: loadedLimits.books !== undefined ? String(loadedLimits.books) : "",
+            notes: loadedLimits.notes !== undefined ? String(loadedLimits.notes) : "",
             marking_keys:
-              typeof s.limits?.marking_keys === "number"
-                ? String(s.limits.marking_keys)
+              loadedLimits.marking_keys !== undefined
+                ? String(loadedLimits.marking_keys)
                 : "",
           });
+          settingsBaseline.current = {
+            announcement: s.announcement || "",
+            maintenance: Boolean(s.maintenance),
+            featured,
+            limits: loadedLimits,
+          };
+          setLimitErrors({});
+          setSettingsLoaded(true);
         } else if (tab === "security") {
           const r = await adminRequest<AuditRow[]>("/admin/audit?limit=50");
           if (requestId !== panelLoadSeqRef.current) return;
@@ -517,27 +556,30 @@ export function AdminScreen() {
 
   async function handleSaveSettings(e: React.FormEvent) {
     e.preventDefault();
+    // A slow or failed load must never expose a usable Save button.
+    const baseline = settingsBaseline.current;
+    if (!settingsLoaded || !baseline || panelLoading) {
+      showToast("Settings haven't loaded yet. Try again in a moment.");
+      return;
+    }
+
+    // Validate visibly and send only changed fields (no silent drops, no
+    // clobbering another owner's maintenance toggle with stale values).
+    const form: SettingsForm = { announcement, maintenance, featuredText, limits };
+    const { patch, errors } = changedSettingsPatch(baseline, form);
+    setLimitErrors(errors);
+    if (errors && Object.keys(errors).length > 0) {
+      showToast("Fix the highlighted daily limits before saving.");
+      return;
+    }
+    if (!patch) {
+      showToast("No changes to save.");
+      return;
+    }
+    const body: Record<string, unknown> = patch;
+
     setSavingSettings(true);
     try {
-      const featured = featuredText
-        .split("\n")
-        .map((s) => s.trim())
-        .filter(Boolean);
-      const parsedLimits: Record<string, number> = {};
-      (["papers", "books", "notes", "marking_keys"] as const).forEach((k) => {
-        if (limits[k] !== "") {
-          const val = Number(limits[k]);
-          if (Number.isFinite(val) && val >= 0) parsedLimits[k] = val;
-        }
-      });
-
-      const body: Record<string, unknown> = {
-        announcement,
-        maintenance,
-        featured,
-      };
-      if (Object.keys(parsedLimits).length > 0) body.limits = parsedLimits;
-
       await adminRequest("/admin/settings", { method: "PATCH", body });
       showToast("Settings saved.");
       void loadPanel("settings");
@@ -672,15 +714,20 @@ export function AdminScreen() {
               role="tablist"
               aria-label="Admin sections"
               className="dash-tabs scroll admin-tabs"
+              tabIndex={-1}
+              onKeyDown={handleTabKeyDown}
             >
               {allowedTabs.map((t) => {
                 const active = activeTab === t.id;
                 return (
                   <button
                     key={t.id}
+                    id={`admin-tab-${t.id}`}
                     type="button"
                     role="tab"
                     aria-selected={active}
+                    aria-controls="admin-panel"
+                    tabIndex={active ? 0 : -1}
                     ref={active ? activeAdminTabRef : null}
                     onClick={() => setActiveTab(t.id)}
                     className={active ? "on" : ""}
@@ -692,6 +739,12 @@ export function AdminScreen() {
             </div>
           </div>
 
+          <div
+            id="admin-panel"
+            role="tabpanel"
+            aria-labelledby={`admin-tab-${activeTab}`}
+            tabIndex={0}
+          >
           {/* 1. OVERVIEW */}
           {activeTab === "overview" && (
             <div className="stack">
@@ -800,6 +853,30 @@ export function AdminScreen() {
                     </ul>
                   )}
                 </div>
+              </div>
+
+              <div className="card">
+                <h2>Downloads over the last 14 days</h2>
+                <p className="hint">
+                  Daily totals and failures from the same overview request.
+                </p>
+                {!overview?.daily?.length ? (
+                  <p className="hint" style={{ marginTop: 10 }}>
+                    {panelLoading ? "Loading…" : "No daily records yet."}
+                  </p>
+                ) : (
+                  <ul className="list" style={{ marginTop: 12, listStyle: "none", padding: 0 }}>
+                    {overview.daily.map((d, idx) => (
+                      <li key={`${d.date}-${idx}`}>
+                        <span className="lr-main lr-title">{d.date}</span>
+                        <span className="lr-end" style={{ color: "var(--ink)" }}>
+                          {typeof d.downloads === "number" ? groupCount(d.downloads) : "—"} downloads
+                          {typeof d.failed === "number" ? ` · ${groupCount(d.failed)} failed` : ""}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
               </div>
             </div>
           )}
@@ -997,6 +1074,10 @@ export function AdminScreen() {
             <div className="stack">
               <div className="card">
                 <h2>Missing papers students asked for</h2>
+                <p className="hint">
+                  Open requests, newest first. Showing up to 50; older closed
+                  requests are not loaded here.
+                </p>
                 {openRequests.length === 0 ? (
                   <p className="hint">Nothing open right now.</p>
                 ) : (
@@ -1078,6 +1159,10 @@ export function AdminScreen() {
 
               <div className="card">
                 <h2>Broken or wrong file reports</h2>
+                <p className="hint">
+                  Open reports, newest first. Showing up to 50; older closed
+                  reports are not loaded here.
+                </p>
                 {openReports.length === 0 ? (
                   <p className="hint">No open reports.</p>
                 ) : (
@@ -1153,6 +1238,26 @@ export function AdminScreen() {
           {/* 4. SITE SETTINGS (`GET / PATCH /admin/settings`) */}
           {activeTab === "settings" && (
             <>
+            {!settingsLoaded ? (
+              <div className="card stack-sm" style={{ maxWidth: 680 }}>
+                <h2>Site settings</h2>
+                <p style={{ fontSize: 13, color: "var(--ink-2)" }}>
+                  {panelLoading
+                    ? "Loading current settings…"
+                    : "Settings couldn't load, so nothing can be saved. Retry before changing anything."}
+                </p>
+                {!panelLoading && (
+                  <button
+                    type="button"
+                    className="btn btn-outline btn-sm"
+                    onClick={() => void loadPanel("settings")}
+                    style={{ alignSelf: "flex-start" }}
+                  >
+                    Retry loading settings
+                  </button>
+                )}
+              </div>
+            ) : (
             <form
               onSubmit={handleSaveSettings}
               className="stack"
@@ -1180,7 +1285,7 @@ export function AdminScreen() {
                   <div className="admin-maintenance-copy">
                     <strong id="adminMaintenanceLabel">Maintenance mode</strong>
                     <p id="adminMaintenanceHelp">
-                      Pauses library shelves for non-admins. Save settings to apply the change.
+                      Shows the full-page maintenance screen to everyone except the owner (including editors and viewers). Save settings to apply.
                     </p>
                   </div>
                   <button
@@ -1244,8 +1349,19 @@ export function AdminScreen() {
                           }))
                         }
                         className="inp"
+                        aria-invalid={Boolean(limitErrors[key])}
+                        aria-describedby={limitErrors[key] ? `limit-${key}-error` : undefined}
                         style={{ fontWeight: 700 }}
                       />
+                      {limitErrors[key] && (
+                        <p
+                          id={`limit-${key}-error`}
+                          role="alert"
+                          style={{ margin: "4px 0 0", fontSize: 11.5, color: "var(--danger)" }}
+                        >
+                          {limitErrors[key]}
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1262,6 +1378,7 @@ export function AdminScreen() {
                 </button>
               </div>
             </form>
+            )}
             {adminMe?.role === "owner" && <OwnerBroadcastPanel />}
             </>
           )}
@@ -1288,6 +1405,11 @@ export function AdminScreen() {
                   Read-only access to Overview analytics.
                 </p>
               </div>
+
+              <p className="hint" style={{ margin: 0 }}>
+                Audit history shows the most recent 50 entries. Older entries
+                are available through the signed admin export.
+              </p>
 
               <div className="table-wrap">
                 <table className="admin-table">
@@ -1454,6 +1576,7 @@ export function AdminScreen() {
               </div>
             </div>
           )}
+          </div>
         </>
       )}
 

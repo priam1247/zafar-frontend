@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { motion, AnimatePresence } from "motion/react";
 import { X } from "lucide-react";
 import { useFocusTrap } from "@/lib/use-focus-trap";
+import { SUPPORT_WHATSAPP } from "@/lib/api";
 
 export type LegalDocKind = "terms" | "privacy" | null;
 
@@ -117,39 +118,63 @@ export function LegalModal({
                 <>
                   <p>
                     <strong>1. Information We Collect.</strong> When you create
-                    or use a Study Malawi account, we collect your Gmail
-                    address, chosen username or Google profile name, an
-                    encrypted password hash (for email accounts), and minimal
-                    operational logs (timestamped download counts per section
-                    and missing-paper requests you submit).
+                    or use a Study Malawi account we collect your Gmail address
+                    (registration is Gmail-only), a chosen display name or your
+                    Google profile name, and a one-way password hash for email
+                    accounts. If you choose Continue with Google, we receive a
+                    Google ID token with your email and profile name. We also
+                    keep minimal operational records: timestamped download
+                    events with the file ID, file name and shelf; daily
+                    allowance counts; missing-paper requests and broken-file
+                    reports you submit; search terms that returned no results;
+                    and administrator audit entries.
                   </p>
                   <p>
-                    <strong>2. How We Use Your Data.</strong> Your email is used
-                    solely to send verification and password-reset codes and
-                    identify your account. Download records are used exclusively
-                    to calculate your daily fair-use allowance and aggregate
-                    library usage statistics.
+                    <strong>2. How We Use Your Data.</strong> Your email
+                    identifies your account and is used for verification and
+                    password-reset codes, and for library announcement emails
+                    sent by the owner to active accounts (including accounts
+                    that have not finished verification). There is no in-app
+                    opt-out for those announcements yet. Download records
+                    enforce your daily fair-use allowance and produce aggregate
+                    library statistics. Requests, reports and zero-result
+                    searches help the team decide what to upload next; audit
+                    entries record administrator actions.
                   </p>
                   <p>
                     <strong>3. Browser Storage on Your Device.</strong> Study
-                    Malawi stores your authentication token and a local list of
-                    files downloaded on your device (scoped to your account) so
-                    cards can display &ldquo;Downloaded&rdquo;. We do not use
-                    advertising trackers or third-party analytics cookies. You
-                    can clear local download history at any time in Settings.
+                    Malawi stores your sign-in token and a local list of files
+                    you requested on this device (scoped to your account) so
+                    cards can display &ldquo;Requested&rdquo;. The token is kept
+                    in local storage if you choose Keep me signed in, otherwise
+                    in session storage for this browser session only. We do not
+                    use advertising trackers or third-party analytics cookies.
+                    You can clear local download history at any time in
+                    Settings.
                   </p>
                   <p>
-                    <strong>4. Infrastructure &amp; Third Parties.</strong> Study
-                    Malawi never sells or rents student data. Requests are
-                    processed by Cloudflare (edge delivery), Koyeb (API hosting),
-                    and Google Identity Services (only when you choose Continue
-                    with Google).
+                    <strong>4. Infrastructure &amp; Third Parties.</strong> We
+                    never sell or rent student data. Your data is processed by
+                    Cloudflare (edge delivery and the signed download proxy),
+                    Koyeb (API hosting and database), Drime (file storage and
+                    delivery), Google Identity Services (only when you choose
+                    Continue with Google), and the email delivery service used
+                    for verification, reset and announcement messages.
                   </p>
                   <p>
                     <strong>5. Data Retention &amp; Deletion.</strong> Account
-                    records remain active while you use Study Malawi. You may
-                    request permanent account deletion through the Help &amp;
-                    Support page at any time.
+                    records remain while you use Study Malawi; download records
+                    are retained for allowance enforcement and aggregate
+                    statistics. There is no self-service delete button in the
+                    app yet. {SUPPORT_WHATSAPP
+                      ? "You can request permanent deletion through the support contact on the Help & FAQ page; the owner action is recorded in the audit log."
+                      : "The support contact has not been published yet, so deletion requests cannot currently be submitted through the app. The operator must publish a contact before this promise can be made."}
+                  </p>
+                  <p>
+                    <strong>6. Contact.</strong> The service is operated by the
+                    Study Malawi team. {SUPPORT_WHATSAPP
+                      ? "The current support channel is shown on the Help & FAQ page."
+                      : "No public support channel is configured in this build."}
                   </p>
                 </>
               )}
