@@ -77,16 +77,19 @@ palette to a warm orange/terracotta surface with a bold label and dark ink text
 
 ## New Year 2027 home animation (current branch)
 
-`/home` now shows the attached New Year animation on top of the **live** home
-page: `NewYearCelebration.tsx` draws the teal/orange/gold rockets, the 7-second
-"Happy / New Year / 2027" text-particle popup and tap-to-launch fireworks on a
-transparent fixed canvas. The canvas is `pointer-events: none`, so the shelf
-links, header, tab bar, announcement banner and download popup stay usable;
-tap-to-launch listens on the window instead of covering the page. No screenshot
-of the home page is embedded. The site's self-hosted Bricolage font is used for
-the particle text (Fraunces would be blocked by the CSP), `prefers-reduced-motion`
-gets the calm mode, and the overlay is shown during the 2027 New Year holiday in
-Africa/Blantyre (or with `?newyear=1` for previews).
+`/home` shows the second attached New Year animation on top of the **live** home
+page. `NewYearCelebration.tsx` draws a compact teal "Happy New Year" / orange
+"2027" badge that pops into the free space of the real sticky header on a
+5-second cycle (measured from `.dash-top`, not from the screenshot), with a
+small burst at the badge once per cycle. Automatic rockets launch every
+350–1050 ms and rotate through five burst shapes — peony, ring, double ring,
+willow and star — plus the five brand colours; calm mode uses 35 sparks and
+2.5 s launches. **Tap-to-launch was removed**: there is no pointer listener at
+all, and the transparent canvas is `pointer-events: none` above the header but
+below sheets and toasts, so no tap, scroll or button is affected. No screenshot
+of the home page is embedded. The site's self-hosted Bricolage font is used
+(Fraunces would be blocked by the CSP), and the overlay is shown during the 2027
+New Year holiday in Africa/Blantyre (or with `?newyear=1` for previews).
 
 ## Current verification
 
