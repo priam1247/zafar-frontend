@@ -116,8 +116,19 @@ function isMissingAdminApi(err: unknown): boolean {
 
 type OverviewData = {
   users?: { total?: number; verified?: number; new_today?: number };
-  downloads?: { today?: number; total?: number; failed_today?: number };
-  daily?: Array<{ date: string; downloads?: number; failed?: number }>;
+  downloads?: {
+    today?: number;
+    total?: number;
+    failed_today?: number;
+    /** Refused at the daily limit — not a failed download (backend PR #124). */
+    quota_refused_today?: number;
+  };
+  daily?: Array<{
+    date: string;
+    downloads?: number;
+    failed?: number;
+    quota_refused?: number;
+  }>;
   top_files?: Array<{
     id: string;
     name?: string;
@@ -762,6 +773,11 @@ export function AdminScreen() {
                       ? groupCount(overview.downloads.failed_today)
                       : "—"}
                   </p>
+                  {typeof overview?.downloads?.quota_refused_today === "number" && (
+                    <p className="k-sub">
+                      {groupCount(overview.downloads.quota_refused_today)} refused at limit
+                    </p>
+                  )}
                 </div>
               </div>
 
@@ -832,7 +848,8 @@ export function AdminScreen() {
               <div className="card">
                 <h2>Downloads over the last 14 days</h2>
                 <p className="hint">
-                  Daily totals and failures from the same overview request.
+                  Daily totals, genuine failures and quota refusals from the same
+                  overview request. Refusals are not counted as failures.
                 </p>
                 {!overview?.daily?.length ? (
                   <p className="hint" style={{ marginTop: 10 }}>
@@ -846,6 +863,9 @@ export function AdminScreen() {
                         <span className="lr-end" style={{ color: "var(--ink)" }}>
                           {typeof d.downloads === "number" ? groupCount(d.downloads) : "—"} downloads
                           {typeof d.failed === "number" ? ` · ${groupCount(d.failed)} failed` : ""}
+                          {typeof d.quota_refused === "number"
+                            ? ` · ${groupCount(d.quota_refused)} refused at limit`
+                            : ""}
                         </span>
                       </li>
                     ))}

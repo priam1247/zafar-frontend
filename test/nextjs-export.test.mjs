@@ -828,3 +828,32 @@ test("New Year fireworks draw over the live home page without replacing it", () 
   );
   assert.ok(bundle.includes("Happy New Year 2027 fireworks"), "the overlay ships in the built bundle");
 });
+
+test("admin overview reports downloads, genuine failures and quota refusals separately", () => {
+  const admin = fs.readFileSync(path.join(SRC, "components/AdminScreen.tsx"), "utf8");
+  const demo = fs.readFileSync(path.join(SRC, "lib/demo.ts"), "utf8");
+  const chunkDir = path.join(ROOT, "web", "_next", "static", "chunks");
+  const bundle = fs
+    .readdirSync(chunkDir)
+    .filter((f) => f.endsWith(".js"))
+    .map((f) => fs.readFileSync(path.join(chunkDir, f), "utf8"))
+    .join("\n");
+
+  assert.ok(
+    admin.includes("quota_refused_today") &&
+      admin.includes("d.quota_refused") &&
+      admin.includes("refused at limit"),
+    "the new backend PR #124 keys are shown, not folded into failures",
+  );
+  assert.ok(
+    admin.includes("failed_today") &&
+      admin.includes("d.failed") &&
+      admin.includes("Refusals are not counted as failures"),
+    "existing failure keys keep their meaning and the panel explains the split",
+  );
+  assert.ok(
+    demo.includes("quota_refused_today: 6") && demo.includes("quota_refused: idx % 3"),
+    "the zero-backend demo mirrors the new overview shape",
+  );
+  assert.ok(bundle.includes("refused at limit"), "the shipped bundle shows quota refusals");
+});

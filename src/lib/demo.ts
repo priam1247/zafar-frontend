@@ -522,12 +522,13 @@ export async function handleDemoRequest(
   if (pathname.startsWith("/admin/overview")) {
     return jsonResponse(200, {
       users: { total: 1420, verified: 1318, new_today: 19 },
-      downloads: { today: 312, total: 28450, failed_today: 4 },
+      downloads: { today: 312, total: 28450, failed_today: 4, quota_refused_today: 6 },
       daily: Array.from({ length: 14 }, (_, idx) => ({
         date: `2026-11-${String(22 + idx).padStart(2, "0")}`,
         signups: 10 + (idx % 9),
         downloads: 180 + ((idx * 29) % 160),
         failed: idx % 4,
+        quota_refused: idx % 3,
       })),
       top_files: [
         { id: "p1", name: "MSCE Mathematics 2024 Paper 1.pdf", section: "papers", downloads: 412 },
