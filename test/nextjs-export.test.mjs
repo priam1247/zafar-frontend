@@ -778,15 +778,28 @@ test("New Year fireworks draw over the live home page without replacing it", () 
   assert.ok(page.includes("<HomeScreen />") && page.includes("<NewYearCelebration />"));
   assert.ok(
     celebration.includes('fillText("2027"') &&
+      celebration.includes('fillText("Happy New Year"') &&
       celebration.includes("#b5501b") &&
       celebration.includes("#14506a") &&
       celebration.includes("requestAnimationFrame(frame)"),
-    "the animation keeps the teal/orange palette, 2027 text and fireworks loop",
+    "the teal/orange 'Happy New Year / 2027' badge and fireworks loop are kept",
   );
   assert.ok(
-    celebration.includes("window.addEventListener(\"pointerdown\"") &&
-      css.includes("pointer-events: none"),
-    "taps launch fireworks without blocking the real shelf links",
+    celebration.includes("const CYCLE_MS = 5000") &&
+      celebration.includes('querySelector<HTMLElement>(".dash-top")'),
+    "the badge uses a 4-5s cycle and is anchored to the real sticky header",
+  );
+  assert.ok(
+    celebration.includes('"peony", "ring", "double", "willow", "star"') &&
+      celebration.includes("i % STYLES.length"),
+    "automatic fireworks rotate through five burst styles",
+  );
+  assert.ok(
+    !celebration.includes("pointerdown") &&
+      !celebration.includes("addEventListener(\"pointerdown\"") &&
+      css.includes("pointer-events: none") &&
+      css.includes("z-index: 35"),
+    "only automatic fireworks run: no tap listener and no click interception",
   );
   assert.ok(
     celebration.includes("prefers-reduced-motion: reduce") &&

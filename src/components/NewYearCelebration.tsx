@@ -5,22 +5,36 @@ import { useEffect, useRef } from "react";
 /**
  * New Year 2027 fireworks over the live home page.
  *
- * Ported from the attached "Happy New Year 2027.html" animation: the same
- * teal/orange/gold rockets, 7-second text-particle "Happy / New Year / 2027"
- * popup and tap-to-launch behaviour, drawn on a transparent, non-interactive
- * canvas so the real shelf links, header and tab bar stay usable underneath.
+ * Ported from the attached "Happy New Year 2027 (1).html" animation: a small
+ * "Happy New Year / 2027" badge pops into the free space of the real top bar,
+ * with a small burst there once per cycle and automatic rockets whose burst
+ * style rotates through five shapes. Everything is drawn on a transparent,
+ * non-interactive canvas — no tap-to-launch and no click interception, so the
+ * shelf links, header, tab bar and toasts keep working underneath.
  */
 
 const COLORS = ["#1b6d8a", "#14506a", "#b5501b", "#e07a2f", "#c9971c"];
+const STYLES = ["peony", "ring", "double", "willow", "star"] as const;
+type BurstStyle = (typeof STYLES)[number];
 const FONT = 'bricolage, "Avenir Next", "Segoe UI", system-ui, sans-serif';
-const CYCLE_MS = 7000;
-const VISIBLE_MS = 5000;
+const CYCLE_MS = 5000;
+const POP_IN_MS = 700;
+const HOLD_MS = 3600;
+const FADE_MS = 800;
 const WINDOW_START = "2026-12-30";
 const WINDOW_END = "2027-01-07";
 
-type WordDot = { x: number; y: number; vx: number; vy: number; c: string };
-type Rocket = { x: number; y: number; ty: number; h: string };
-type Spark = { x: number; y: number; vx: number; vy: number; life: number; h: string };
+type Rocket = { x: number; y: number; ty: number; h: string; style: number };
+type Spark = {
+  x: number;
+  y: number;
+  vx: number;
+  vy: number;
+  life: number;
+  h: string;
+  g: number;
+  decay: number;
+};
 
 function inSeason(): boolean {
   if (new URLSearchParams(window.location.search).get("newyear") === "1") return true;
@@ -54,16 +68,33 @@ export function NewYearCelebration() {
     let L = 0;
     let last = 0;
     let next = 0;
+    let nextMeasure = 0;
     let start: number | null = null;
+    let popped = -1;
+    let launches = 0;
     let raf = 0;
-    let words: WordDot[] = [];
     let rockets: Rocket[] = [];
     let sparks: Spark[] = [];
+    // Badge centre/scale, measured from the real sticky header rather than a screenshot.
+    let bx = 0;
+    let by = 0;
+    let bs = 0.6;
 
     const onMotionChange = () => {
       calm = motion.matches;
     };
     motion.addEventListener("change", onMotionChange);
+
+    function measure() {
+      const rect = document.querySelector<HTMLElement>(".dash-top")?.getBoundingClientRect();
+      const height = rect?.height || 56;
+      const left = rect?.left ?? 0;
+      const width = rect?.width ?? W;
+      bs = Math.max(0.5, Math.min(W / 720, 0.8)) * Math.min(Math.max(height / 56, 0.85), 1.15);
+      const half = 112 * bs;
+      bx = Math.max(left + half + 16, Math.min(left + width * 0.683, left + width - half - 52));
+      by = (rect?.top ?? 0) + height / 2;
+    }
 
     function size() {
       const d = Math.min(window.devicePixelRatio || 1, 2);
@@ -73,94 +104,96 @@ export function NewYearCelebration() {
       canvas.width = W * d;
       canvas.height = H * d;
       x.setTransform(d, 0, 0, d, 0, 0);
-    }
-
-    function build() {
-      const off = document.createElement("canvas");
-      off.width = W;
-      off.height = H;
-      const g = off.getContext("2d");
-      if (!g) return;
-      const f = Math.min(W * 0.16, 72);
-      const y = H * 0.4;
-      g.textAlign = "center";
-      g.textBaseline = "middle";
-      g.font = `800 ${f}px ${FONT}`;
-      g.fillText("Happy", W / 2, y - f * 1.15);
-      g.fillText("New Year", W / 2, y);
-      g.font = `800 ${Math.min(W * 0.3, 150)}px ${FONT}`;
-      g.fillText("2027", W / 2, y + f * 1.75);
-      const px = g.getImageData(0, 0, W, H).data;
-      words = [];
-      for (let j = 0; j < H; j += 4) {
-        for (let i = 0; i < W; i += 4) {
-          if (px[(j * W + i) * 4 + 3] > 128) {
-            const a = Math.random() * 6.28;
-            const v = Math.random() * 5 + 1;
-            words.push({
-              x: i,
-              y: j,
-              vx: Math.cos(a) * v,
-              vy: Math.sin(a) * v,
-              c: j > y + f * 0.7 ? "#b5501b" : "#14506a",
-            });
-          }
-        }
-      }
+      measure();
     }
 
     function popup(t: number) {
       if (start === null) start = t;
-      const s = ((t - start) % CYCLE_MS) / 1000;
-      if (s > VISIBLE_MS / 1000) return;
-      const cx = W / 2;
-      const cy = H * 0.42;
-      const out = Math.max(s - 3.6, 0);
-      const e = calm ? 1 : 1 - Math.pow(1 - Math.min(s / 1.1, 1), 3);
-      const fade = Math.max(1 - out / 1.4, 0);
-      const R = Math.min(W * 0.65, 380);
-      const glow = x.createRadialGradient(cx, cy, 0, cx, cy, R);
-      glow.addColorStop(0, `rgba(255,255,255,${0.4 * e * fade})`);
-      glow.addColorStop(1, "rgba(255,255,255,0)");
-      x.fillStyle = glow;
-      x.fillRect(cx - R, cy - R, R * 2, R * 2);
-      x.globalAlpha = fade;
-      const m = calm ? 0 : out * 60;
-      for (const q of words) {
-        x.fillStyle = q.c;
-        x.fillRect(
-          cx + (q.x - cx) * e + q.vx * m,
-          cy + (q.y - cy) * e + q.vy * m + (calm ? 0 : out * out * 90),
-          3.4,
-          3.4,
+      const elapsed = t - start;
+      const cycle = Math.floor(elapsed / CYCLE_MS);
+      const q = elapsed % CYCLE_MS;
+      if (cycle !== popped) {
+        popped = cycle;
+        burst(
+          {
+            x: bx,
+            ty: by,
+            h: COLORS[cycle % COLORS.length],
+            style: cycle % STYLES.length,
+          },
+          0.45,
         );
       }
-      x.globalAlpha = 1;
+      if (q > HOLD_MS + FADE_MS) return;
+      const u = Math.min(q / POP_IN_MS, 1) - 1;
+      const pop = calm ? 1 : 1 + 2.7 * u * u * u + 1.7 * u * u;
+      const out = Math.max(q - HOLD_MS, 0) / 1000;
+      const z = pop * (calm ? 1 : 1 + out);
+      const fade = calm ? 1 : Math.max(1 - out / (FADE_MS / 1000), 0);
+      x.save();
+      x.translate(bx, by);
+      x.scale(z * bs * 2, z * bs * 2);
+      x.globalAlpha = fade;
+      x.textAlign = "center";
+      x.textBaseline = "middle";
+      x.fillStyle = "#14506a";
+      x.font = `800 15px ${FONT}`;
+      x.fillText("Happy New Year", 0, -11, 112);
+      x.fillStyle = "#b5501b";
+      x.font = `800 25px ${FONT}`;
+      x.fillText("2027", 0, 11, 112);
+      x.restore();
     }
 
     function launch(tx: number, ty: number) {
+      const i = launches++;
       rockets.push({
         x: tx,
         y: L,
         ty: Math.min(ty, L - 40),
-        h: COLORS[Math.floor(Math.random() * COLORS.length)],
+        h: COLORS[i % COLORS.length],
+        style: i % STYLES.length,
       });
     }
 
-    function burst(r: Rocket) {
+    function burst(r: Pick<Rocket, "x" | "ty" | "h" | "style">, p = 1) {
       const n = calm ? 35 : 90;
-      const ring = Math.random() < 0.3;
-      for (let i = 0; i < n; i++) {
-        const a = (i / n) * Math.PI * 2;
-        const s = ring ? 3.6 : Math.random() * 4.5 + 0.5;
+      const style: BurstStyle = STYLES[r.style % STYLES.length];
+      const add = (a: number, speed: number, h: string, g: number, decay: number) => {
         sparks.push({
           x: r.x,
           y: r.ty,
-          vx: Math.cos(a) * s,
-          vy: Math.sin(a) * s,
+          vx: Math.cos(a) * speed * p,
+          vy: Math.sin(a) * speed * p,
           life: 1,
-          h: r.h,
+          h,
+          g,
+          decay,
         });
+      };
+      for (let i = 0; i < n; i++) {
+        const a = (i / n) * Math.PI * 2;
+        switch (style) {
+          case "ring":
+            add(a, 3.6, r.h, 0.045, 0.012);
+            break;
+          case "double":
+            add(a, 4.2, r.h, 0.045, 0.012);
+            if (!calm) {
+              add(a + Math.PI / n, 2.2, COLORS[(r.style + 2) % COLORS.length], 0.04, 0.014);
+            }
+            break;
+          case "willow":
+            add(a, 2.4 + Math.random() * 1.6, r.h, 0.11, 0.007);
+            break;
+          case "star": {
+            const arm = 0.6 + 0.4 * Math.pow(Math.abs(Math.cos(2.5 * a)), 6);
+            add(a, 4.1 * arm, r.h, 0.05, 0.012);
+            break;
+          }
+          default: // peony
+            add(a, Math.random() * 4.5 + 0.5, r.h, 0.045, 0.012);
+        }
       }
     }
 
@@ -176,10 +209,15 @@ export function NewYearCelebration() {
     function frame(t: number) {
       const k = Math.min((t - last) / 16.7, 3) || 1;
       last = t;
+      if (t > nextMeasure) {
+        measure();
+        nextMeasure = t + 1000;
+      }
       x.globalCompositeOperation = "destination-out";
       x.fillStyle = "rgba(0,0,0,.24)";
       x.fillRect(0, 0, W, H);
       x.globalCompositeOperation = "source-over";
+      // Automatic launches only: no pointer listener can affect a user's tap.
       if (t > next) {
         launch(W * (0.1 + Math.random() * 0.8), H * (0.08 + Math.random() * 0.4));
         next = t + (calm ? 2500 : 350 + Math.random() * 700);
@@ -193,10 +231,10 @@ export function NewYearCelebration() {
       });
       sparks = sparks.filter((s) => {
         s.vx *= 0.975 ** k;
-        s.vy = s.vy * 0.975 ** k + 0.045 * k;
+        s.vy = s.vy * 0.975 ** k + s.g * k;
         s.x += s.vx * k;
         s.y += s.vy * k;
-        s.life -= 0.012 * k;
+        s.life -= s.decay * k;
         if (s.life <= 0 || s.y > L) return false;
         dot(s.x, s.y, s.h, s.life, 1.9);
         return true;
@@ -205,28 +243,19 @@ export function NewYearCelebration() {
       raf = requestAnimationFrame(frame);
     }
 
-    const onResize = () => {
-      size();
-      build();
-    };
+    const onResize = () => size();
     // The site's own Bricolage font is self-hosted, so no external font/CSP host is needed.
-    void document.fonts.load(`800 60px bricolage`).finally(() => {
-      if (active) build();
+    void document.fonts.load("800 25px bricolage").finally(() => {
+      if (active) measure();
     });
-    const onPointerDown = (e: PointerEvent) => {
-      if (active) launch(e.clientX, e.clientY);
-    };
     window.addEventListener("resize", onResize);
-    window.addEventListener("pointerdown", onPointerDown);
     size();
-    build();
     raf = requestAnimationFrame(frame);
 
     return () => {
       active = false;
       cancelAnimationFrame(raf);
       window.removeEventListener("resize", onResize);
-      window.removeEventListener("pointerdown", onPointerDown);
       motion.removeEventListener("change", onMotionChange);
     };
   }, []);
