@@ -3836,3 +3836,18 @@ select.select-clean {
   line-height: 1.6;
   color: var(--ink-2);
 }
+
+/* ---------------------------------------------------------------------------
+   New Year 2027 fireworks — transparent canvas over the live home page.
+   Non-interactive so shelf links, header, tab bar and toasts keep working;
+   below the fixed UI chrome (30) and above the scrolling content.
+--------------------------------------------------------------------------- */
+
+.new-year-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+}

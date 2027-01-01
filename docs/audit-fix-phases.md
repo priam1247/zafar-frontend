@@ -75,12 +75,25 @@ the maintenance "A note from the team" box were moved from the low-contrast aqua
 palette to a warm orange/terracotta surface with a bold label and dark ink text
 (6.94:1 contrast), so the owner's message is readable.
 
+## New Year 2027 home animation (current branch)
+
+`/home` now shows the attached New Year animation on top of the **live** home
+page: `NewYearCelebration.tsx` draws the teal/orange/gold rockets, the 7-second
+"Happy / New Year / 2027" text-particle popup and tap-to-launch fireworks on a
+transparent fixed canvas. The canvas is `pointer-events: none`, so the shelf
+links, header, tab bar, announcement banner and download popup stay usable;
+tap-to-launch listens on the window instead of covering the page. No screenshot
+of the home page is embedded. The site's self-hosted Bricolage font is used for
+the particle text (Fraunces would be blocked by the CSP), `prefers-reduced-motion`
+gets the calm mode, and the overlay is shown during the 2027 New Year holiday in
+Africa/Blantyre (or with `?newyear=1` for previews).
+
 ## Current verification
 
 PR #94 (`901b6e6` → merge `859449e`) passed GitHub Actions `app` and Cloudflare
 Workers Builds before merge; the Vercel status is ignored.
 
-`npm run typecheck` clean · `npm run lint` 0 errors (19 documented static-export effect warnings) · `npm run build` regenerates 15 HTML routes + 6 edge assets · full-tree freshness guard passes on 115 files · `npm test` 31/31 · `node scripts/edge-config.mjs --check` · `git diff --check` · docs links/fences · `npm audit` 0 vulnerabilities · live preview server serves the real CSP, HSTS, no-cache HTML, no-store admin, 404 on malformed URLs and 301 redirects with query strings.
+`npm run typecheck` clean · `npm run lint` 0 errors (19 documented static-export effect warnings) · `npm run build` regenerates 15 HTML routes + 6 edge assets · full-tree freshness guard passes on 115 files · `npm test` 32/32 · `node scripts/edge-config.mjs --check` · `git diff --check` · docs links/fences · `npm audit` 0 vulnerabilities · live preview server serves the real CSP, HSTS, no-cache HTML, no-store admin, 404 on malformed URLs and 301 redirects with query strings.
 
 ## Remaining work that is not frontend-fixable here
 
