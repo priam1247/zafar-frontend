@@ -65,6 +65,16 @@ backend findings are left to the backend owner.
 | F-007/LB08 | Short top-anchored, brand-aqua "Downloading…" popup with a busy indicator — no success claim, no filename, no confidence-undermining wording (resume guidance kept in Help & FAQ / Settings so a long message never covers the shelf); quota re-read at 0/2.5/8 s so the panel claim can land; short-lived signed URL kept for a Resume link in Settings (15-minute TTL, stripped on read); Help distinguishes browser Resume from a fresh ticket. |
 | Test/CI hygiene | Removed the grep assertions that forbade a future blob-based download fix; no skipped tests; trailing-slash HTML routes revalidate; new shipped-bundle copy test. |
 
+## UX refinement after PR #96 (current branch)
+
+The green "Requested" badge on shelf cards was removed: it contradicted what a
+student sees once the browser's download manager has finished the file. Only the
+"Download again" button now indicates a past request, so the UI makes no claim
+about a transfer the static client cannot observe. The announcement banner and
+the maintenance "A note from the team" box were moved from the low-contrast aqua
+palette to a warm orange/terracotta surface with a bold label and dark ink text
+(6.94:1 contrast), so the owner's message is readable.
+
 ## Current verification
 
 PR #94 (`901b6e6` → merge `859449e`) passed GitHub Actions `app` and Cloudflare

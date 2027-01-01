@@ -471,7 +471,8 @@ export function AppShell({
 
           {siteConfig?.announcement && (
             <div role="status" className="banner info">
-              {siteConfig.announcement}
+              <span className="banner-label">Announcement</span>
+              <span className="banner-text">{siteConfig.announcement}</span>
             </div>
           )}
 

@@ -35,6 +35,10 @@
   --color-amber-soft: #f9efe7;
   --color-danger: #b3261e;
   --color-danger-soft: #fae7e4;
+  --color-announce-bg: #fff0e4;
+  --color-announce-line: #e0a171;
+  --color-announce-ink: #8a3b12;
+  --color-announce-accent: #b5501b;
 }
 
 :root {
@@ -56,6 +60,11 @@
   --red-soft: #fae7e4;
   --danger: var(--red);
   --danger-soft: var(--red-soft);
+  /* Announcement surfaces: warm orange/terracotta, never pure red. */
+  --announce-bg: #fff0e4;
+  --announce-line: #e0a171;
+  --announce-ink: #8a3b12;
+  --announce-accent: #b5501b;
   --line: #e2e2df;
   --field-line: #e2e2df;
   --font-display: var(--font-bricolage), "Avenir Next", "Segoe UI",
@@ -2268,14 +2277,35 @@
     color: #6e4527;
   }
 
+  /* Announcement banner: warm accent + 6.9:1 dark ink for readable text. */
   .banner.info {
-    border-color: var(--primary-line);
-    background: var(--primary-soft);
-    color: var(--primary-deep);
+    display: flex;
+    flex-direction: column;
+    gap: 3px;
+    border-color: var(--announce-line);
+    border-left: 4px solid var(--announce-accent);
+    background: var(--announce-bg);
+    color: var(--announce-ink);
+  }
+
+  .banner-label {
+    color: var(--announce-accent);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .banner-text {
+    color: var(--announce-ink);
+    font-size: 13.5px;
+    font-weight: 600;
+    line-height: 1.55;
+    overflow-wrap: anywhere;
   }
 
   .banner.info strong {
-    color: var(--ink);
+    color: var(--announce-accent);
   }
 
   /* ---------- sheets, drawer & toast (shared fixed layering) ---------- */
@@ -3517,14 +3547,15 @@ select.select-clean {
   max-width: 400px;
   margin-top: 18px;
   padding: 12px 14px;
-  border: 1px solid var(--primary-line);
+  border: 1px solid var(--announce-line);
+  border-left: 4px solid var(--announce-accent);
   border-radius: 14px;
-  background: var(--primary-soft);
+  background: var(--announce-bg);
   text-align: left;
 }
 
 .maint-note strong {
-  color: var(--primary-deep);
+  color: var(--announce-accent);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.06em;
@@ -3532,8 +3563,9 @@ select.select-clean {
 }
 
 .maint-note span {
-  color: var(--ink-2);
+  color: var(--announce-ink);
   font-size: 13px;
+  font-weight: 600;
   line-height: 1.5;
   overflow-wrap: anywhere;
 }
