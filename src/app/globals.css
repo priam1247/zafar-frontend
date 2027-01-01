@@ -2437,31 +2437,51 @@
     color: var(--danger);
   }
 
-  /* toast: flat blaqua pill sitting above the tab bar */
+  /* toast: flat brand-aqua notification anchored at the top, below the header */
 
   .toast {
     position: fixed;
+    top: calc(64px + env(safe-area-inset-top));
     left: 50%;
-    bottom: calc(76px + env(safe-area-inset-bottom));
     z-index: 60;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    width: max-content;
     max-width: min(90vw, 400px);
-    padding: 10px 16px;
-    border-radius: 999px;
-    background: var(--ink);
-    color: #f4f5f3;
-    font-size: 12.5px;
+    padding: 11px 18px;
+    border: 1.5px solid var(--primary-line);
+    border-radius: 14px;
+    /* Soft aqua surface + deep brand ink: on-palette, never a dark blob. */
+    background: var(--primary-soft);
+    color: var(--primary-deep);
+    font-size: 13px;
     font-weight: 600;
     line-height: 1.4;
-    text-align: center;
+    letter-spacing: 0.01em;
     transform: translateX(-50%);
-    animation: toast-enter 0.16s ease-out both;
+    animation: toast-enter 0.18s ease-out both;
     pointer-events: none;
+  }
+
+  .toast-spinner {
+    flex: 0 0 auto;
+    width: 14px;
+    height: 14px;
+    border: 2px solid var(--primary-line);
+    border-top-color: var(--primary-deep);
+    border-radius: 50%;
+    animation: toast-spin 0.7s linear infinite;
+  }
+
+  @keyframes toast-spin {
+    to { transform: rotate(360deg); }
   }
 
   @keyframes toast-enter {
     from {
       opacity: 0;
-      transform: translate(-50%, 7px);
+      transform: translate(-50%, -8px);
     }
     to {
       opacity: 1;
@@ -2471,7 +2491,14 @@
 
   @media (min-width: 960px) {
     .toast {
-      bottom: 28px;
+      top: calc(72px + env(safe-area-inset-top));
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .toast,
+    .toast-spinner {
+      animation: none;
     }
   }
 

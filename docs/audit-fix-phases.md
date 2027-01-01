@@ -62,7 +62,7 @@ backend findings are left to the backend owner.
 | AU08 | `signOut()` resolves `"confirmed"` or `"local-only"`; both sign-out entry points surface that distinction. Local clearing remains immediate and offline-safe. |
 | AU10 | One normalized display-name rule (`normalizeDisplayName` / `displayNameError`, 1–100, spaces and Unicode allowed) used by sign-up and Settings, with a real-module test. |
 | LB04 | Shelf responses must be arrays of items with an id and name; wrong shapes are a retryable error, never an empty library, and malformed appends keep the visible page. Quota refresh failures now show a stale-data notice. |
-| F-007/LB08 | "Download requested (not confirmed)" wording; quota re-read at 0/2.5/8 s so the panel claim can land; short-lived signed URL kept for a Resume link in Settings (15-minute TTL, stripped on read); Help distinguishes browser Resume from a fresh ticket. |
+| F-007/LB08 | Short top-anchored, brand-aqua "Downloading…" popup with a busy indicator — no success claim, no filename, no confidence-undermining wording (resume guidance kept in Help & FAQ / Settings so a long message never covers the shelf); quota re-read at 0/2.5/8 s so the panel claim can land; short-lived signed URL kept for a Resume link in Settings (15-minute TTL, stripped on read); Help distinguishes browser Resume from a fresh ticket. |
 | Test/CI hygiene | Removed the grep assertions that forbade a future blob-based download fix; no skipped tests; trailing-slash HTML routes revalidate; new shipped-bundle copy test. |
 
 ## Current verification
