@@ -736,7 +736,17 @@ test("the shipped bundle keeps honest download, resume and sign-out copy", () =>
     .map((f) => fs.readFileSync(path.join(chunkDir, f), "utf8"))
     .join("\n");
 
-  assert.ok(bundle.includes("Download requested (not confirmed)"), "a ticket is never reported as a finished transfer");
+  assert.ok(bundle.includes("Downloading…"), "the download popup is short, neutral and never claims success");
+  const cssSource = fs.readFileSync(path.join(SRC, "app/globals.css"), "utf8");
+  const provider = fs.readFileSync(path.join(SRC, "components/ToastProvider.tsx"), "utf8");
+  assert.ok(
+    cssSource.includes(".toast-spinner") &&
+      cssSource.includes("top: calc(64px + env(safe-area-inset-top))") &&
+      cssSource.includes("background: var(--primary-soft)") &&
+      cssSource.includes("color: var(--primary-deep)") &&
+      provider.includes("busy"),
+    "the popup sits at the top, uses the brand palette and shows a busy indicator",
+  );
   assert.ok(bundle.includes("short-lived Resume link"), "interrupted transfers have a documented resume path");
   assert.ok(bundle.includes("Other devices may still be signed in"), "local-only sign-out is distinguished from confirmed revocation");
   assert.ok(bundle.includes("The library returned an unexpected response"), "wrong-shaped shelf data is a retryable error, not an empty library");

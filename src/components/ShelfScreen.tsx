@@ -519,12 +519,10 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
         section: activeSection,
         url: resolvedUrl,
       });
-      // A ticket is not a transfer. The panel claims allowance only when the
-      // browser asks for the first bytes, so say "requested" and re-read the
-      // counter after the claim has had time to land.
-      showToast(
-        `Download requested (not confirmed): ${cleanDisplayTitle(doc.name)} — check your browser's downloads. If nothing arrives, use Resume in Settings.`,
-      );
+      // The browser's download manager owns the actual transfer, so a short
+      // neutral popup is enough. No success claim, no filename, no instructions:
+      // Help & FAQ and Settings carry the resume guidance instead.
+      showToast("Downloading…", { busy: true });
       for (const delay of [0, 2500, 8000]) {
         const timer = setTimeout(() => {
           quotaTimersRef.current = quotaTimersRef.current.filter((t) => t !== timer);

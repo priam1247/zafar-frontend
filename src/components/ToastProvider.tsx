@@ -10,8 +10,10 @@ import {
 } from "react";
 import { retireLegacyServiceWorker, warmUpBackend } from "@/lib/api";
 
+type ToastOptions = { busy?: boolean };
+
 type ToastContextValue = {
-  showToast: (message: string) => void;
+  showToast: (message: string, options?: ToastOptions) => void;
 };
 
 const ToastContext = createContext<ToastContextValue | null>(null);
@@ -28,6 +30,7 @@ export function useToast(): ToastContextValue {
  */
 export function ToastProvider({ children }: { children: React.ReactNode }) {
   const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
   const [visible, setVisible] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -39,10 +42,11 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const showToast = useCallback((msg: string) => {
+  const showToast = useCallback((msg: string, options?: ToastOptions) => {
     if (!msg.trim()) return;
     if (timer.current) clearTimeout(timer.current);
     setMessage(msg);
+    setBusy(Boolean(options?.busy));
     setVisible(true);
     timer.current = setTimeout(() => setVisible(false), 2600);
   }, []);
@@ -53,7 +57,8 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
       {/* Render the notification only when it has content; no motion runtime is needed. */}
       {visible && message.trim() && (
         <div key={message} role="status" aria-live="polite" className="toast">
-          {message}
+          {busy && <span className="toast-spinner" aria-hidden="true" />}
+          <span>{message}</span>
         </div>
       )}
     </ToastContext.Provider>
