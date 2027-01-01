@@ -107,19 +107,25 @@ returns — no ticket-to-browser navigation, no `window.open`, no new tab. The
 link is hidden when that shelf's allowance is zero, so it cannot navigate to
 the same error document either.
 
-**Backend owner's part** (not frontend-fixable): `GET /admin/overview?days=14`
-supplies `downloads.failed_today` and `daily[].failed`; the admin panel only
-prints those numbers. Refuse ticket creation with `429 limit_reached` when the
-section allowance is zero, make the proxy's over-limit response non-navigable,
-and classify `limit_reached` separately from a genuine failed download rather
-than incrementing the failure counter.
+**Backend shipped the rest** in [PR #124](https://github.com/priam1247/zafar-backend/pull/124)
+(panel v8, 419 tests green), on top of mint-time `429 limit_reached` already in
+PR #119: every panel error body carries `Content-Disposition: attachment`, so a
+stale cached frontend or old Resume link saves a small error file instead of
+rendering JSON in a tab; fetch clients ignore the disposition. Refused claims
+are marked `download_logs.quota_refused` (with migration) and excluded from
+`failed` / `failed_today` / `unclaimed`. `/admin/overview` adds
+`downloads.quota_refused_today` and `daily[].quota_refused` with no shape break
+to existing keys. The Overview tab now prints those separately from genuine
+failures, and the demo overview mirrors the new shape. The remaining race
+(check → `a.click()` → simultaneous spend) lands as an attachment-disposition
+error file classified `quota_refused`: not a tab, not a failed download.
 
 ## Current verification
 
 PR #94 (`901b6e6` → merge `859449e`) passed GitHub Actions `app` and Cloudflare
 Workers Builds before merge; the Vercel status is ignored.
 
-`npm run typecheck` clean · `npm run lint` 0 errors (19 documented static-export effect warnings) · `npm run build` regenerates 15 HTML routes + 6 edge assets · full-tree freshness guard passes on 115 files · `npm test` 32/32 · `node scripts/edge-config.mjs --check` · `git diff --check` · docs links/fences · `npm audit` 0 vulnerabilities · live preview server serves the real CSP, HSTS, no-cache HTML, no-store admin, 404 on malformed URLs and 301 redirects with query strings.
+`npm run typecheck` clean · `npm run lint` 0 errors (19 documented static-export effect warnings) · `npm run build` regenerates 15 HTML routes + 6 edge assets · full-tree freshness guard passes on 115 files · `npm test` 33/33 · `node scripts/edge-config.mjs --check` · `git diff --check` · docs links/fences · `npm audit` 0 vulnerabilities · live preview server serves the real CSP, HSTS, no-cache HTML, no-store admin, 404 on malformed URLs and 301 redirects with query strings.
 
 ## Remaining work that is not frontend-fixable here
 
