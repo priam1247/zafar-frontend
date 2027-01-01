@@ -91,6 +91,29 @@ of the home page is embedded. The site's self-hosted Bricolage font is used
 (Fraunces would be blocked by the CSP), and the overlay is shown during the 2027
 New Year holiday in Africa/Blantyre (or with `?newyear=1` for previews).
 
+## Over-limit downloads: no new tab, no false failure (current branch)
+
+When the daily allowance was already spent, a still-enabled Download button
+could create a free ticket and hand the signed URL to Chrome. The download
+proxy answers an over-limit byte request with a JSON/document error, so Chrome
+opened it in another tab and the backend's analytics counted a failed download.
+`ShelfScreen.handleDownload` now re-reads `GET /auth/quota` before creating a
+ticket (falling back to the last known counter if that read fails), keeps the
+quota returned by the ticket and the demo claim, and checks the counter again
+immediately before `a.click()`. At zero remaining it shows the same
+"Daily allowance reached. Try again in …" popup, refreshes the counter and
+returns — no ticket-to-browser navigation, no `window.open`, no new tab. The
+429 path keeps the same copy and never clicks a link. The Settings **Resume**
+link is hidden when that shelf's allowance is zero, so it cannot navigate to
+the same error document either.
+
+**Backend owner's part** (not frontend-fixable): `GET /admin/overview?days=14`
+supplies `downloads.failed_today` and `daily[].failed`; the admin panel only
+prints those numbers. Refuse ticket creation with `429 limit_reached` when the
+section allowance is zero, make the proxy's over-limit response non-navigable,
+and classify `limit_reached` separately from a genuine failed download rather
+than incrementing the failure counter.
+
 ## Current verification
 
 PR #94 (`901b6e6` → merge `859449e`) passed GitHub Actions `app` and Cloudflare

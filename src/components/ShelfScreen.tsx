@@ -36,6 +36,12 @@ import {
 
 const PAGE_SIZE = 200;
 
+/** Same copy as the 429 handler, with the known 02:00 Malawi reset time. */
+function dailyLimitMessage(retryAfter?: number | null): string {
+  const wait = waitPhrase(retryAfter ?? secondsUntilUtcMidnight());
+  return wait ? `Daily allowance reached. Try again in ${wait}.` : "Daily allowance reached.";
+}
+
 export type ShelfVariant = "books" | "papers" | "primary" | "notes" | "marking_keys";
 
 type SortKey = "name-asc" | "name-desc" | "size-desc" | "size-asc";
@@ -462,6 +468,22 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
     setDownloadStage("Preparing…");
 
     try {
+      // The panel claims the allowance only when Chrome requests the first
+      // bytes. An over-limit signed URL answers with a JSON/document error,
+      // which Chrome opens in another tab and the backend logs as a failed
+      // download. Re-read the live counter before creating a ticket, and again
+      // before handing any URL to the browser, so that never happens.
+      const freshQuota = await refreshQuota();
+      let latestQuota: QuotaResponse | null = freshQuota;
+      const spendAllowed = (q: QuotaResponse | null) => {
+        const left = readQuotaBucket(q, activeSection).left;
+        return left === null || left > 0;
+      };
+      if (!spendAllowed(latestQuota ?? quotaRaw)) {
+        showToast(dailyLimitMessage());
+        return;
+      }
+
       const ticket = await authPostJSON<DownloadTicket>(
         `/drive/download/${encodeURIComponent(doc.id)}?section=${encodeURIComponent(activeSection)}`,
         null,
@@ -470,6 +492,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
 
       if (ticket?.quota) {
         applyQuota(ticket.quota);
+        latestQuota = ticket.quota;
       }
 
       if (!ticket?.url) {
@@ -493,7 +516,17 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
           null,
           { timeout: TICKET_TIMEOUT_MS, signal: controller.signal },
         );
-        if (claim?.quota) applyQuota(claim.quota);
+        if (claim?.quota) {
+          applyQuota(claim.quota);
+          latestQuota = claim.quota;
+        }
+      }
+
+      // Last gate before any navigation: no new tab, no failed-download event.
+      if (!spendAllowed(latestQuota)) {
+        void refreshQuota();
+        showToast(dailyLimitMessage());
+        return;
       }
 
       const filename = safePdfFilename(doc.name);
@@ -533,21 +566,18 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
     } catch (err) {
       if (err instanceof ApiError && err.status === 429) {
         void refreshQuota();
-        const daily = isDailyLimitError(err);
-        // The ticket request may refuse before a link exists. Fall back to the
-        // known reset time (02:00 Malawi time / UTC midnight) when the server
-        // does not send Retry-After.
-        const retryAfter = err.retryAfter ?? (daily ? secondsUntilUtcMidnight() : undefined);
-        const wait = waitPhrase(retryAfter);
-        showToast(
-          daily
-            ? wait
-              ? `Daily allowance reached. Try again in ${wait}.`
-              : "Daily allowance reached."
-            : wait
+        if (isDailyLimitError(err)) {
+          // The ticket request may refuse before a link exists. Fall back to
+          // the known reset time (02:00 Malawi time / UTC midnight).
+          showToast(dailyLimitMessage(err.retryAfter));
+        } else {
+          const wait = waitPhrase(err.retryAfter);
+          showToast(
+            wait
               ? `Too many download requests. Try again in ${wait}.`
               : "Too many download requests. Try again shortly.",
-        );
+          );
+        }
       } else {
         void refreshQuota();
         showToast(
