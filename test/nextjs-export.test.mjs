@@ -564,6 +564,12 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
     "an exhausted allowance never hands a signed URL to Chrome (no new tab, no failed download)",
   );
   assert.ok(
+    !shelfSource.includes("downloadBusy") &&
+      !shelfSource.includes("One download at a time") &&
+      shelfSource.includes("downloadControllersRef"),
+    "no one-download-at-a-time lock: the daily allowance is the only gate",
+  );
+  assert.ok(
     !shelfSource.includes("queueConfirm") &&
       !shelfSource.includes("confirmDownload") &&
       !shelfSource.includes("setQuotaBadge((prev)"),
@@ -746,6 +752,7 @@ test("the shipped bundle keeps honest download, resume and sign-out copy", () =>
     .join("\n");
 
   assert.ok(bundle.includes("Downloading…"), "the download popup is short, neutral and never claims success");
+  assert.ok(!bundle.includes("One download at a time"), "no concurrency-limit toast ships");
   const cssSource = fs.readFileSync(path.join(SRC, "app/globals.css"), "utf8");
   const provider = fs.readFileSync(path.join(SRC, "components/ToastProvider.tsx"), "utf8");
   assert.ok(
