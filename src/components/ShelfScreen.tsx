@@ -162,19 +162,18 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
   const [quotaUnavailable, setQuotaUnavailable] = useState(false);
   const [quotaBadge, setQuotaBadge] = useState<QuotaBadgeState>(null);
   const [featuredIds, setFeaturedIds] = useState<Set<string>>(new Set());
-  const [downloadBusy, setDownloadBusy] = useState(false);
-  const [activeDownloadId, setActiveDownloadId] = useState<string | null>(null);
-  const [downloadStage, setDownloadStage] = useState<string>("");
   const [downloadStartedIds, setDownloadStartedIds] = useState<Set<string>>(new Set());
 
   const loadSeqRef = useRef(0);
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const downloadControllerRef = useRef<AbortController | null>(null);
+  // Several downloads can be prepared at once; abort them all on unmount.
+  const downloadControllersRef = useRef<Set<AbortController>>(new Set());
   const quotaTimersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
   useEffect(
     () => () => {
-      downloadControllerRef.current?.abort();
+      downloadControllersRef.current.forEach((c) => c.abort());
+      downloadControllersRef.current.clear();
       quotaTimersRef.current.forEach(clearTimeout);
     },
     [],
@@ -453,19 +452,12 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
   // Tickets are free; the download panel claims the allowance when the
   // browser actually requests the first bytes through the signed Drime URL.
   // We cannot observe that claim from a static client, so never claim success:
-  // stop spending attempts at zero (the reproduced raw-JSON failure), and
-  // describe everything after the ticket as "requested".
+  // stop at zero with a live quota check (no new tab, no false failure), and
+  // keep only local history so "Download again" marks a past request.
+  // The daily allowance is the only gate — downloads can be started together.
   async function handleDownload(doc: DriveDoc) {
-    if (downloadBusy) {
-      showToast("One download at a time — finishing the current file first.");
-      return;
-    }
-
     const controller = new AbortController();
-    downloadControllerRef.current = controller;
-    setDownloadBusy(true);
-    setActiveDownloadId(doc.id);
-    setDownloadStage("Preparing…");
+    downloadControllersRef.current.add(controller);
 
     try {
       // The panel claims the allowance only when Chrome requests the first
@@ -530,7 +522,6 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       }
 
       const filename = safePdfFilename(doc.name);
-      setDownloadStage("Starting download…");
       // Hand the signed URL to the browser so its native download manager
       // streams the file without buffering the entire PDF in page memory.
       const a = document.createElement("a");
@@ -588,12 +579,7 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
         );
       }
     } finally {
-      if (downloadControllerRef.current === controller) {
-        downloadControllerRef.current = null;
-      }
-      setDownloadBusy(false);
-      setActiveDownloadId(null);
-      setDownloadStage("");
+      downloadControllersRef.current.delete(controller);
     }
   }
 
@@ -845,7 +831,6 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
       {!loading && !errorMsg && items.length > 0 && (
         <div className="mt-3.5 grid grid-cols-1 gap-3 md:grid-cols-2">
           {items.map((doc) => {
-            const isThisBusy = activeDownloadId === doc.id;
             const wasStarted = downloadStartedIds.has(String(doc.id));
             const allowanceLeft = quotaRaw
               ? readQuotaBucket(quotaRaw, activeSection).left
@@ -907,8 +892,8 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
 
                   <button
                     type="button"
-                    aria-disabled={isThisBusy || outOfAllowance}
-                    disabled={isThisBusy || outOfAllowance}
+                    aria-disabled={outOfAllowance}
+                    disabled={outOfAllowance}
                     title={
                       outOfAllowance
                         ? "Today's allowance is used up — everything refills at 02:00 Malawi time"
@@ -922,36 +907,27 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
                         : "bg-linear-to-r from-brand-900 to-brand-500 text-white shadow-sm shadow-brand-700/20 hover:brightness-105",
                     )}
                   >
-                    {isThisBusy ? (
-                      <>
-                        <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" />
-                        <span>{downloadStage || "Downloading…"}</span>
-                      </>
-                    ) : (
-                      <>
-                        <svg
-                          className="h-3.5 w-3.5"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                          strokeWidth={2.2}
-                          aria-hidden="true"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"
-                          />
-                        </svg>
-                        <span>
-                          {outOfAllowance
-                            ? "No downloads left"
-                            : wasStarted
-                              ? "Download again"
-                              : "Download"}
-                        </span>
-                      </>
-                    )}
+                    <svg
+                      className="h-3.5 w-3.5"
+                      fill="none"
+                      viewBox="0 0 24 24"
+                      stroke="currentColor"
+                      strokeWidth={2.2}
+                      aria-hidden="true"
+                    >
+                      <path
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        d="M3 16.5v2.25A2.25 2.25 0 005.25 21h13.5A2.25 2.25 0 0021 18.75V16.5M16.5 12L12 16.5m0 0L7.5 12m4.5 4.5V3"
+                      />
+                    </svg>
+                    <span>
+                      {outOfAllowance
+                        ? "No downloads left"
+                        : wasStarted
+                          ? "Download again"
+                          : "Download"}
+                    </span>
                   </button>
                 </div>
               </article>

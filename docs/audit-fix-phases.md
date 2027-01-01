@@ -120,6 +120,19 @@ failures, and the demo overview mirrors the new shape. The remaining race
 (check → `a.click()` → simultaneous spend) lands as an attachment-disposition
 error file classified `quota_refused`: not a tab, not a failed download.
 
+## Remove the one-download-at-a-time lock (current branch)
+
+The old vanilla-JS frontend had a `downloadBusy` concurrency lock ("One file at
+a time. The first one is still coming."), ported into `ShelfScreen.tsx` by the
+2026-12-05 Next.js rewrite. It refused a second tap while a ticket was being
+prepared, which was never requested and is redundant now that the backend's
+daily allowance is authoritative and mint-time `429 limit_reached` (#119) plus
+the frontend's live quota pre-check (#100) protect the counter. The lock, its
+toast, its per-card spinner/stage state and the button disabling were removed;
+`downloadControllersRef` now tracks every in-flight ticket so unmount still
+aborts them all. Downloads can be started together; the daily allowance is the
+only gate.
+
 ## Current verification
 
 PR #94 (`901b6e6` → merge `859449e`) passed GitHub Actions `app` and Cloudflare
