@@ -13,6 +13,7 @@ import {
   type QuotaResponse,
   type QuotaSection,
   type RecentDownload,
+  type ShelfSection,
   authGet,
   clearRecentDownloads,
   fetchAdminWhoami,
@@ -92,6 +93,13 @@ export function SettingsScreen() {
   const [quota, setQuota] = useState<QuotaResponse | null>(null);
   const [quotaLoading, setQuotaLoading] = useState(true);
   const [recent, setRecent] = useState<RecentDownload[]>([]);
+  // A Resume link points at the same signed proxy URL as a fresh download.
+  // With no allowance left that URL answers with an error document, so do not
+  // offer a link that would navigate away from the app.
+  const canResume = (item: RecentDownload) => {
+    const left = readQuotaBucket(quota, item.section as ShelfSection).left;
+    return left === null || left > 0;
+  };
   const [confirmSignOut, setConfirmSignOut] = useState(false);
   const signOutTrapRef = useFocusTrap(confirmSignOut);
 
@@ -482,7 +490,7 @@ export function SettingsScreen() {
                       </p>
                     </div>
                     <span className="lr-end">
-                      {item.resumeUrl && (
+                      {item.resumeUrl && canResume(item) && (
                         <a
                           href={item.resumeUrl}
                           className="btn btn-outline btn-sm"

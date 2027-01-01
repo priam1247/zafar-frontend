@@ -555,6 +555,15 @@ test("Koyeb contract & audit quality safeguards hold in source", () => {
     "ShelfScreen surfaces the daily allowance message for 429 limit_reached responses",
   );
   assert.ok(
+    shelfSource.includes("const freshQuota = await refreshQuota()") &&
+      shelfSource.includes("if (!spendAllowed(latestQuota))") &&
+      shelfSource.includes("showToast(dailyLimitMessage())") &&
+      shelfSource.indexOf("if (!spendAllowed(latestQuota))") <
+        shelfSource.indexOf("a.click()") &&
+      !shelfSource.includes("window.open"),
+    "an exhausted allowance never hands a signed URL to Chrome (no new tab, no failed download)",
+  );
+  assert.ok(
     !shelfSource.includes("queueConfirm") &&
       !shelfSource.includes("confirmDownload") &&
       !shelfSource.includes("setQuotaBadge((prev)"),
@@ -748,6 +757,12 @@ test("the shipped bundle keeps honest download, resume and sign-out copy", () =>
     "the popup sits at the top, uses the brand palette and shows a busy indicator",
   );
   assert.ok(bundle.includes("short-lived Resume link"), "interrupted transfers have a documented resume path");
+  const settingsSource = fs.readFileSync(path.join(SRC, "components/SettingsScreen.tsx"), "utf8");
+  assert.ok(
+    settingsSource.includes("item.resumeUrl && canResume(item)") &&
+      settingsSource.includes("readQuotaBucket(quota, item.section as ShelfSection)"),
+    "Resume links are hidden when that shelf's allowance is spent, so no navigation occurs",
+  );
   const css = fs.readFileSync(path.join(SRC, "app/globals.css"), "utf8");
   const shellSource = fs.readFileSync(path.join(SRC, "components/AppShell.tsx"), "utf8");
   assert.ok(
