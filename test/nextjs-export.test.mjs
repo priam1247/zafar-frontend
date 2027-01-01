@@ -760,3 +760,43 @@ test("the shipped bundle keeps honest download, resume and sign-out copy", () =>
   assert.ok(bundle.includes("Other devices may still be signed in"), "local-only sign-out is distinguished from confirmed revocation");
   assert.ok(bundle.includes("The library returned an unexpected response"), "wrong-shaped shelf data is a retryable error, not an empty library");
 });
+
+test("New Year fireworks draw over the live home page without replacing it", () => {
+  const page = fs.readFileSync(path.join(SRC, "app/home/page.tsx"), "utf8");
+  const celebration = fs.readFileSync(
+    path.join(SRC, "components/NewYearCelebration.tsx"),
+    "utf8",
+  );
+  const css = fs.readFileSync(path.join(SRC, "app/globals.css"), "utf8");
+  const chunkDir = path.join(ROOT, "web", "_next", "static", "chunks");
+  const bundle = fs
+    .readdirSync(chunkDir)
+    .filter((f) => f.endsWith(".js"))
+    .map((f) => fs.readFileSync(path.join(chunkDir, f), "utf8"))
+    .join("\n");
+
+  assert.ok(page.includes("<HomeScreen />") && page.includes("<NewYearCelebration />"));
+  assert.ok(
+    celebration.includes('fillText("2027"') &&
+      celebration.includes("#b5501b") &&
+      celebration.includes("#14506a") &&
+      celebration.includes("requestAnimationFrame(frame)"),
+    "the animation keeps the teal/orange palette, 2027 text and fireworks loop",
+  );
+  assert.ok(
+    celebration.includes("window.addEventListener(\"pointerdown\"") &&
+      css.includes("pointer-events: none"),
+    "taps launch fireworks without blocking the real shelf links",
+  );
+  assert.ok(
+    celebration.includes("prefers-reduced-motion: reduce") &&
+      celebration.includes("document.fonts.load"),
+    "calm mode and the self-hosted font work under the site CSP",
+  );
+  assert.ok(
+    !celebration.includes("fonts.googleapis.com") &&
+      !celebration.includes("data:image/jpeg"),
+    "no external font host and no screenshot of the home page is embedded",
+  );
+  assert.ok(bundle.includes("Happy New Year 2027 fireworks"), "the overlay ships in the built bundle");
+});
