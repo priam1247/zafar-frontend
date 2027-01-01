@@ -859,11 +859,6 @@ export function ShelfScreen({ variant }: { variant: ShelfVariant }) {
                           General
                         </span>
                       )}
-                      {wasStarted && (
-                        <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 ring-1 ring-emerald-200">
-                          Requested
-                        </span>
-                      )}
                     </div>
 
                     <h2

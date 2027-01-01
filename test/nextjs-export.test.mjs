@@ -748,6 +748,15 @@ test("the shipped bundle keeps honest download, resume and sign-out copy", () =>
     "the popup sits at the top, uses the brand palette and shows a busy indicator",
   );
   assert.ok(bundle.includes("short-lived Resume link"), "interrupted transfers have a documented resume path");
+  const css = fs.readFileSync(path.join(SRC, "app/globals.css"), "utf8");
+  const shellSource = fs.readFileSync(path.join(SRC, "components/AppShell.tsx"), "utf8");
+  assert.ok(
+    css.includes("--announce-bg: #fff0e4") &&
+      css.includes("--announce-ink: #8a3b12") &&
+      css.includes(".banner-text") &&
+      shellSource.includes("banner-label"),
+    "announcements use a warm high-contrast surface with a visible label",
+  );
   assert.ok(bundle.includes("Other devices may still be signed in"), "local-only sign-out is distinguished from confirmed revocation");
   assert.ok(bundle.includes("The library returned an unexpected response"), "wrong-shaped shelf data is a retryable error, not an empty library");
 });
